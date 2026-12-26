@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test, type Person } from "./harness/index.ts";
+import { expect, lose, test, type Person } from "./harness/index.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 /** Makes a Trip and gives the address of its page. */
@@ -77,19 +77,18 @@ test("deleting and bringing back say so when they didn’t work, and can be trie
 }) => {
   const nora = await signIn("Nora");
   const page = await open(nora, await make(nora));
-  const lose = () => page.route("**/api/**", (route) => route.abort(), { times: 1 });
   await button(page, "Delete").click();
-  await lose();
+  await lose(page, "DELETE");
   await button(page, "Delete it").click();
   await expect(page.getByRole("alert")).toContainText("The trip wasn’t deleted.");
   await button(page, "Try again").click();
   await expect(page.getByText("No trips yet", { exact: true })).toBeVisible();
 
-  await lose();
+  await lose(page, "GET");
   await page.getByRole("link", { name: "Recently deleted" }).click();
   await expect(page.getByRole("alert")).toContainText("couldn’t be loaded");
   await button(page, "Try again").click();
-  await lose();
+  await lose(page, "POST");
   await button(page, "Bring back Maine").click();
   await expect(page.getByRole("alert")).toContainText("The trip wasn’t brought back.");
   // Left open for too long.
