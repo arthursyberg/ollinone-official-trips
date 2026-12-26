@@ -264,7 +264,6 @@ test("ticks made quickly after each other are all kept", async ({ signIn, open }
 });
 
 test("sharing fits every screen", async ({ signIn, open }) => {
-  test.slow();
   const nora = await signIn("Nora");
   const longest = "Three weeks through Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch!!";
   const address = await make(nora, { name: longest });

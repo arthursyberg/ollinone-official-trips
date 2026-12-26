@@ -1,6 +1,6 @@
 <!-- The Stops that have no Day yet. -->
 <script lang="ts">
-  import Icon from "../../parts/Icon.svelte";
+  import Menu from "../../parts/Menu.svelte";
   import type { Stop } from "../../trip.svelte.ts";
   import Grip from "./Grip.svelte";
   import type { Planner } from "./planner.svelte.ts";
@@ -28,9 +28,10 @@
         </div>
         {#if planner.allowed}<div class="actions">
             <Grip stop={idea} {planner} />
-            <button class="bare" aria-label="Edit {idea.name}" onclick={() => (planner.writing = { stop: idea })}>
-              <Icon name="pen" />
-            </button>
+            <Menu label="More for {idea.name}">
+              <button onclick={() => (planner.writing = { stop: idea })}>Edit</button>
+              <button onclick={() => (planner.deleting = idea)}>Delete this idea</button>
+            </Menu>
             <button class="soft" onclick={() => (planner.choosing = idea)}>
               Add to a day<span class="spoken">: {idea.name}</span>
             </button>

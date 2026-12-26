@@ -32,7 +32,7 @@ const MOST_STOPS: i64 = 2000;
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/trips/{trip}/stops", post(add))
-        .route("/api/trips/{trip}/stops/{stop}", patch(change))
+        .route("/api/trips/{trip}/stops/{stop}", patch(change).delete(remove))
         .route("/api/trips/{trip}/stops/{stop}/place", put(place))
 }
 
@@ -219,6 +219,26 @@ async fn place(
         .execute(&mut *changes)
         .await?;
     order::put(&mut changes, trip, day, stop, before.map_or(Place::End, Place::Before)).await?;
+    changes.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Deletes a Stop or an Idea for good.
+async fn remove(
+    ToChange(trip): ToChange,
+    StopId(stop): StopId,
+    State(app): State<Arc<App>>,
+) -> Result<StatusCode, Error> {
+    let mut changes = app.database.begin().await?;
+    days::lock(&mut changes, trip).await?;
+    let deleted = sqlx::query("DELETE FROM stops WHERE id = $1 AND trip_id = $2")
+        .bind(stop)
+        .bind(trip)
+        .execute(&mut *changes)
+        .await?;
+    if deleted.rows_affected() == 0 {
+        return Err(Error::NotFound);
+    }
     changes.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

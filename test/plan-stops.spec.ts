@@ -126,7 +126,8 @@ test("a Stop is changed and moved with the keyboard alone", async ({ signIn, ope
   await expect(page.getByRole("heading", { name: "Day 1" })).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Lighthouse is now in Ideas.");
 
-  await press("Edit Lighthouse");
+  await press("More for Lighthouse");
+  await press("Edit");
   await page.getByRole("dialog", { name: "Edit this idea" }).getByLabel("Time").fill("");
   await tabTo(page, button(page, "Save"));
   await page.keyboard.press("Enter");
@@ -267,7 +268,6 @@ test("a Stop that wasn't saved stays in the form, and one that didn't move can b
 });
 
 test("the plan fits every screen, with whatever is written in it", async ({ signIn, open }) => {
-  test.slow();
   const ana = await signIn("ana");
   const long = "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch and back";
   const days = [[`09:30 ${long}`, long, "Lobster roll"], [], ["18:00 Dinner"]];

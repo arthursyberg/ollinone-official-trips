@@ -317,6 +317,31 @@ test("removing a Day sends its Stops to the Ideas, in order and as they were", a
   expect(await plan.names(first)).toEqual(["Stays"]);
 });
 
+test("a Stop or an Idea is deleted for good, and the others stay as they were", async ({ signIn }) => {
+  const plan = await Plan.start(await signIn("ana"));
+  const day = plan.days[0]!;
+  await plan.add(day, "Walk");
+  const lunch = await plan.add(day, "12:00 Lunch");
+  const dinner = await plan.add(day, "18:00 Dinner");
+  const idea = await plan.add(null, "Stargazing");
+  await plan.add(null, "Sea glass");
+  for (const id of [lunch, idea]) expect((await plan.ask("DELETE", `/stops/${id}`)).status()).toBe(204);
+  expect(await plan.names(day)).toEqual(["Walk", "18:00 Dinner"]);
+  expect(await plan.names(null)).toEqual(["Sea glass"]);
+
+  // Nothing about it can be changed any more, nor anything put in front of it.
+  const again = [
+    await plan.ask("DELETE", `/stops/${lunch}`),
+    await plan.ask("PATCH", `/stops/${lunch}`, { name: { was: "Lunch", now: "Brunch" } }),
+    await plan.ask("PUT", `/stops/${lunch}/place`, { day, before: null }),
+    await plan.ask("PUT", `/stops/${dinner}/place`, { day, before: lunch }),
+  ];
+  expect(again.map((answer) => answer.status())).toEqual([404, 404, 404, 404]);
+  await plan.add(day, "Ice cream");
+  await plan.add(day, "09:30 Lighthouse");
+  expect(await plan.names(day)).toEqual(["Walk", "09:30 Lighthouse", "18:00 Dinner", "Ice cream"]);
+});
+
 test("a Stop, or a Day, of another Trip is none of this one", async ({ signIn }) => {
   const ana = await signIn("ana");
   const [plan, other] = [await Plan.start(ana), await Plan.start(ana)];
@@ -326,6 +351,7 @@ test("a Stop, or a Day, of another Trip is none of this one", async ({ signIn })
   for (const id of [theirs, randomUUID(), "1"]) {
     expect((await plan.ask("PATCH", `/stops/${id}`, { name: { was: "Theirs", now: "Taken" } })).status(), id).toBe(404);
     expect((await plan.ask("PUT", `/stops/${id}/place`, { day, before: null })).status(), id).toBe(404);
+    expect((await plan.ask("DELETE", `/stops/${id}`)).status(), id).toBe(404);
   }
   // Nor is one on another Day in front of anything here.
   const elsewhere = await plan.add(plan.days[1]!, "Elsewhere");
@@ -351,6 +377,8 @@ test("Stops moved while their Day is removed are all kept", async ({ signIn }) =
 });
 
 test("a Trip holds 2,000 Stops at most", async ({ signIn }) => {
+  // Each takes a request.
+  test.slow();
   const plan = await Plan.start(await signIn("ana"));
   for (let i = 0; i < 40; i++) await Promise.all(Array.from({ length: 50 }, () => plan.add(null, "Idea")));
   const refused = await plan.ask("POST", "/stops", { day: null, name: "One more" });

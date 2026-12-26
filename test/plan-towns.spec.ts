@@ -50,7 +50,8 @@ test("a pasted address shows its Town, which is corrected with touch alone", asy
   await expect(form).toBeHidden();
   await expect(row(page, "Inn on the Harbor")).toContainText("Bath");
 
-  await button(page, "Edit Inn on the Harbor").tap();
+  await button(page, "More for Inn on the Harbor").tap();
+  await button(page, "Edit").tap();
   await button(form, "Change").tap();
   await button(form, "No town").tap();
   await expect(town).toHaveText("Town: none");
@@ -174,14 +175,14 @@ test("only the address that is tapped leaves Trips, only then, and without where
 });
 
 test("the form with its Towns, and the plan, fit every screen", async ({ signIn, open }) => {
-  test.slow();
   const ana = await signIn("ana");
   const long = "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch-station-road-".repeat(3);
   const address = await make(ana, { name: "Inn", address: INN }, { name: "Station", address: long });
   const page = await open(ana, address);
   await expect(row(page, "Station")).toBeVisible();
   await fitsEveryScreen(page);
-  await button(page, "Edit Inn").click();
+  await button(page, "More for Inn").click();
+  await button(page, "Edit").click();
   await button(page, "Change").click();
   await expect(page.getByRole("list", { name: "Towns" }).getByRole("listitem").first()).toBeVisible();
   await fitsEveryScreen(page);
@@ -214,7 +215,8 @@ test("whoever keeps someone else's address keeps its Town too", async ({ signIn,
   const form = page.getByRole("dialog");
   const theirs = "Place d'Armes, 78000 Versailles";
 
-  await button(page, "Edit Inn").click();
+  await button(page, "More for Inn").click();
+  await button(page, "Edit").click();
   await form.getByLabel("Address").fill("Piazzale degli Uffizi 6, 50122 Firenze FI");
   await expect(form.getByRole("status").filter({ hasText: "Town:" })).toContainText("Florence");
   await change(INN, theirs);
@@ -226,4 +228,26 @@ test("whoever keeps someone else's address keeps its Town too", async ({ signIn,
   await expect(form).toBeHidden();
   await expect(row(page, "Inn").getByText("Versailles", { exact: true })).toBeVisible();
   await expect(row(page, "Inn").getByRole("link", { name: theirs })).toBeVisible();
+});
+
+test("a Stop that was deleted while someone edited it is added again with its address and Town", async ({
+  signIn,
+  open,
+}) => {
+  const ana = await signIn("ana");
+  const address = await make(ana, { name: "Inn", address: INN, town: null });
+  const page = await open(ana, address);
+  const form = page.getByRole("dialog");
+  await button(page, "More for Inn").click();
+  await button(page, "Edit").click();
+  await button(form, "Pick a town").click();
+  await form.getByLabel("Find a town").fill("Bath, Maine");
+  await button(form, /^Bath/).first().click();
+
+  const [{ id }] = (await (await ana.api.get(`/api${address}`)).json()).ideas;
+  expect((await ana.api.delete(`/api${address}/stops/${id}`)).status()).toBe(204);
+  await button(form, "Add it").click();
+  await expect(form).toBeHidden();
+  await expect(row(page, "Inn").getByText("Bath", { exact: true })).toBeVisible();
+  await expect(row(page, "Inn").getByRole("link", { name: INN })).toBeVisible();
 });
