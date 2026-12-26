@@ -304,6 +304,12 @@ test("photos open large and are stepped through with the keyboard alone", async 
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
   await expect(opener).toBeFocused();
+  // It opens again however soon that is.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await expect(large(page, "Red")).toBeVisible();
+  await expect(dialog(page)).toContainText("1 of 3");
 });
 
 test("photos are stepped through with a swipe or a button by touch, and with the mouse", async ({ signIn, open }) => {

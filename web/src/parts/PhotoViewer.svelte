@@ -44,6 +44,8 @@
     for (const near of [photos[index + 1], photos[index - 1]]) if (photo && near) new Image().src = near.src;
   });
 
+  /** Also for `cancel`, as `close` comes only after someone may have opened a photo again. */
+  const close = () => (shown = undefined);
   const step = (by: -1 | 1) => (shown = photos[index + by]?.id ?? shown);
 
   let from: { id: number; x: number; y: number } | undefined;
@@ -65,7 +67,7 @@
 />
 
 {#if photo}
-  <dialog bind:this={dialog} aria-label="Photo {index + 1} of {photos.length}" onclose={() => (shown = undefined)}>
+  <dialog bind:this={dialog} aria-label="Photo {index + 1} of {photos.length}" oncancel={close} onclose={close}>
     <!-- svelte-ignore a11y_no_static_element_interactions (the buttons and keys do the same) -->
     <div
       class="photo-area"
@@ -90,7 +92,7 @@
         <Icon name="right" />
       </button>
     </footer>
-    <button class="close" aria-label="Close" onclick={() => dialog?.close()}><Icon name="close" /></button>
+    <button class="close" aria-label="Close" onclick={close}><Icon name="close" /></button>
   </dialog>
 {/if}
 
