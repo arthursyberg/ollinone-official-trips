@@ -282,8 +282,9 @@ test("signing out elsewhere leaves the page, but not while something is typed on
 
   const [other] = await Promise.all([page.waitForEvent("popup"), alert.getByRole("link").click()]);
   await expect(other.getByRole("banner")).toContainText("Theo");
-  await expect(alert).toHaveCount(0, RECONNECTED);
-  await button(page, "Save").click();
+  // The page noticed by itself that it can save again.
+  await expect(alert).toContainText("This wasn’t saved. What you typed is still here.", RECONNECTED);
+  await button(page, "Try again").click();
   await expect(dialog(page)).toBeHidden();
   const { days } = await (await nora.api.get(at)).json();
   expect(days[0].items[0].note).toBe("Closed on Mondays");
@@ -301,4 +302,24 @@ test("signing out elsewhere leaves the page, but not while something is typed on
   await expect(alert).toContainText("You’re signed out", SOON);
   await page.keyboard.press("Escape");
   await expect(heading(page, "You’re signed out of Trips")).toBeVisible();
+});
+
+test("a page out of sight asks for nothing, and catches up when it is looked at again", async ({ signIn, open }) => {
+  const [nora, theo] = [await signIn("Nora"), await signIn("Theo")];
+  const { address, at } = await together(nora, theo);
+  const page = await open(theo, address);
+  await expect(heading(page, "Lighthouse")).toBeVisible();
+  const turn = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await turn(true);
+  let asked = 0;
+  page.on("request", () => asked++);
+  await nora.api.post(`${at}/stops`, { data: { day: null, name: "Stargazing" } });
+  await page.waitForTimeout(500);
+  expect(asked).toBe(0);
+  await turn(false);
+  await expect(list(page, "Ideas")).toContainText("Stargazing", SOON);
 });

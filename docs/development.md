@@ -31,6 +31,16 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **Its line in the permission tests.** `"PUT /api/trips/{trip}/start": toChange(204, { startsOn: "2026-09-12" })` says who the route is for, the status they get and what they send. There are `signedIn`, `toSee`, `toChange` and `toShare`, and `{ ...toSee(200), Viewer: 403 }` makes an exception. What else the address names, such as `{day}` or `{stop}`, gets a real one in `prepare`.
 
+**A change that other pages show.** There is nothing to do for a route that changes something and has `{trip}` in its address: once it succeeds, every open page of that Trip is told and loads the Trip again. What changes Trips in another way, such as a daily job, calls `app.live.anything_changed()` after it has saved. If a tab loads more than the Trip itself, wrap that in `latest()` and do it again when `open.loaded` changes, as `People.svelte` does. An event never says what changed.
+
+**A text that more than one page may change.** Nobody's words may be overwritten, so a save says what the text was:
+
+1. On the server, take it as `note: Option<Rewrite>` and store what `new.over(&note, |text| input::text(text, LONGEST_NOTE))?` gives, where `&note` is what is stored now, in a row or Trip that this transaction holds. It refuses with `text_changed` if the two don't fit.
+2. In the form, keep the texts in `new Texts(was, latest)` from `web/src/texts.svelte.ts`, bind the fields to `texts.now.note`, and save in `texts.save((rewrites) => open.write("PATCH", path, rewrites))`. If it gives `false`, the form stays open.
+3. Show `<BothVersions {texts} labels={{ note: "Note" }} />` in place of the fields while there are `texts.clashes`.
+
+**A form with something typed in it.** Say so with `<Dialog typed={texts.typed}>`. The page then keeps the form when the session ends, the role changes or the Trip goes. Save with `open.write`, which throws whatever the reason, and show `<NotSaved {saving} {open} />` from `web/src/pages/trip/`. Keep the form in the page with `{#if writing && (planner.allowed || typed.any)}`, as `Plan.svelte` does. `StopForm.svelte` has all of this.
+
 **Something on a Day.** Everything on a Day is in one order, which only `src/order.rs` sets: it moves one thing at a time, and keeps what has a time in order of time. In `web/src/pages/trip/`, `planner.svelte.ts` moves things for the page, and `Rows.svelte` draws the order of a Day and of the Ideas.
 
 **A table.** Add `migrations/000N_what.sql`, and never change one that has been released. What a User alone owns references `users` with `ON DELETE CASCADE`, so that User Deletion erases it. Raise `dataVersion` in `apps/trips/ollinone.yaml` when a migration changes the shape of data that a release has written.
@@ -67,6 +77,8 @@ test("what a User sees", async ({ signIn, open, clock, hub }) => {
   await fitsEveryScreen(page);
 });
 ```
+
+An open page asks for the Trip again whenever something changes, also after its own change, so a test that loses or holds back a request names its exact address. `listen` in `test/harness/events.ts` hears what a page hears.
 
 `open` fails the test if the page asks any other address for anything. `test/harness/pictures.ts` tells which colors and fonts a part of a page is really drawn with. Every new page gets a `fitsEveryScreen` test, and its main task one with touch alone and one with the keyboard alone, as in `test/screens.spec.ts`.
 

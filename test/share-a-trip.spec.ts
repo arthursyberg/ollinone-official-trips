@@ -167,18 +167,34 @@ test("someone whose role changed meanwhile is told, and sees what they still can
   const address = await make(nora);
   await share(nora, address, theo, "editor");
   const page = await open(theo, address);
+  /** Holds back what the page asks about the Trip, so that a press comes before the news. Gives what lets it through. */
+  const deafen = async () => {
+    let hear!: () => void;
+    const heard = new Promise<void>((resolve) => (hear = resolve));
+    const url = `**/api${address}`;
+    await page.unroute(url);
+    await page.route(url, async (route) => {
+      await heard;
+      await route.continue();
+    });
+    return hear;
+  };
   await expect(button(page, "Add a day")).toBeVisible();
+  let hear = await deafen();
   await share(nora, address, theo, "viewer");
   await button(page, "Add a day").click();
+  hear();
   await expect(page.getByRole("alert")).toHaveText("That wasn’t saved, because you can only look at this trip now.");
   await expect(button(page, "Add a day")).toBeHidden();
 
   await share(nora, address, theo, "editor");
   await page.reload();
   await button(page, "Change the look").click();
+  hear = await deafen();
   await share(nora, address, theo, "viewer");
   await button(page, "Surprise me").click();
   await button(page, "Use this look").click();
+  hear();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByRole("alert")).toContainText("you can only look");
 
@@ -186,8 +202,10 @@ test("someone whose role changed meanwhile is told, and sees what they still can
   await page.reload();
   await button(page, "Who’s going").click();
   await expect(rows(page)).toHaveCount(2);
+  hear = await deafen();
   await nora.api.delete(`/api${address}/people/${theo.id}`);
   await row(page, "Nora").getByLabel("Going on this trip").click();
+  hear();
   await expect(page.getByRole("heading", { name: "This trip is gone" })).toBeVisible();
 });
 
