@@ -65,8 +65,15 @@ class Plan {
     expect((await this.ask("PUT", `/stops/${stop}/place`, { day, before })).status()).toBe(204);
   }
 
-  async change(stop: string, what: Partial<Stop>) {
-    expect((await this.ask("PATCH", `/stops/${stop}`, what)).status()).toBe(204);
+  /** Changes a Stop. For a text, it says what the text was, as pages do. */
+  async change(stop: string, { name, note, ...what }: Partial<Stop>) {
+    const trip = await this.read();
+    const was = [...trip.days.flatMap(({ items }) => items), ...trip.ideas].find(({ id }) => id === stop)!;
+    const texts = {
+      name: name === undefined ? undefined : { was: was.name, now: name },
+      note: note === undefined ? undefined : { was: was.note, now: note },
+    };
+    expect((await this.ask("PATCH", `/stops/${stop}`, { ...what, ...texts })).status()).toBe(204);
   }
 }
 
@@ -221,10 +228,52 @@ test("a Stop's name, time and note change separately, and it can be skipped", as
   expect(await stop()).toEqual({ id, name: "Lighthouse", time: null, note: "", skipped: false });
   expect(await plan.names(day)).toEqual(["Lighthouse", "10:00 Beach"]);
 
-  for (const wrong of [...nonsense, { name: null }, { note: null }, { skipped: null }]) {
+  const texts = { name: "Lighthouse", note: "" };
+  const rewritten = nonsense.map((wrong) =>
+    Object.fromEntries(
+      Object.entries(wrong).map(([what, now]) => [what, what === "time" ? now : { was: texts[what as "name"], now }]),
+    ),
+  );
+  // What doesn't say what the text was might overwrite someone's words.
+  const blind = [{ name: "Beach" }, { note: "Bring a hat" }, { name: { now: "Beach" } }];
+  for (const wrong of [...rewritten, ...blind, { name: null }, { note: null }, { skipped: null }]) {
     expect((await plan.ask("PATCH", `/stops/${id}`, wrong)).status(), JSON.stringify(wrong)).toBe(400);
   }
   expect(await plan.names(day)).toEqual(["Lighthouse", "10:00 Beach"]);
+});
+
+test("a text that someone else rewrote meanwhile is not overwritten", async ({ signIn }) => {
+  const plan = await Plan.start(await signIn("ana"));
+  const id = await plan.add(null, "Lighthouse");
+  const idea = async () => (await plan.read()).ideas[0];
+  const rewrite = (what: Record<string, unknown>) => plan.ask("PATCH", `/stops/${id}`, what);
+
+  expect((await rewrite({ note: { was: "", now: "Bring a coat" } })).status()).toBe(204);
+  const refused = await rewrite({
+    note: { was: "", now: "Closed on Mondays" },
+    name: { was: "Lighthouse", now: "Beach" },
+    time: "09:30",
+  });
+  expect(refused.status()).toBe(409);
+  expect(await refused.json()).toEqual({ error: "text_changed" });
+  // Nothing of it was saved.
+  expect(await idea()).toMatchObject({ name: "Lighthouse", time: null, note: "Bring a coat" });
+
+  // Someone who only changed the name is in nobody's way.
+  expect((await rewrite({ name: { was: "Lighthouse", now: "Pemaquid" } })).status()).toBe(204);
+  // Saving the same again is fine: the first answer may have got lost.
+  expect((await rewrite({ note: { was: "", now: " Bring a coat\r\n" } })).status()).toBe(204);
+  expect((await rewrite({ note: { was: "Bring a coat", now: "Closed on Mondays" } })).status()).toBe(204);
+  expect(await idea()).toMatchObject({ name: "Pemaquid", note: "Closed on Mondays" });
+});
+
+test("of two texts saved at the same time, one is refused", async ({ signIn }) => {
+  const plan = await Plan.start(await signIn("ana"));
+  const id = await plan.add(null, "Lighthouse");
+  const answers = await Promise.all(
+    ["A", "B", "C", "D"].map((now) => plan.ask("PATCH", `/stops/${id}`, { note: { was: "", now } })),
+  );
+  expect(answers.map((answer) => answer.status()).sort()).toEqual([204, 409, 409, 409]);
 });
 
 test("only a Stop on a Day can be skipped, and one that becomes an Idea is open again", async ({ signIn }) => {
@@ -266,7 +315,7 @@ test("a Stop, or a Day, of another Trip is none of this one", async ({ signIn })
   const [mine, theirs] = [await plan.add(day, "Mine"), await other.add(theirDay, "Theirs")];
 
   for (const id of [theirs, randomUUID(), "1"]) {
-    expect((await plan.ask("PATCH", `/stops/${id}`, { name: "Taken" })).status(), id).toBe(404);
+    expect((await plan.ask("PATCH", `/stops/${id}`, { name: { was: "Theirs", now: "Taken" } })).status(), id).toBe(404);
     expect((await plan.ask("PUT", `/stops/${id}/place`, { day, before: null })).status(), id).toBe(404);
   }
   // Nor is one on another Day in front of anything here.

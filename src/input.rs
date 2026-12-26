@@ -46,6 +46,30 @@ pub fn text(text: &str, longest: usize) -> Result<String, Error> {
     Ok(text)
 }
 
+/// A text that someone rewrote, as `{"was": "Lighthouse", "now": "Pemaquid"}`,
+/// where `was` is the text they started from. Every text that more than one
+/// page may change arrives like this.
+#[derive(Deserialize)]
+pub struct Rewrite {
+    was: String,
+    now: String,
+}
+
+impl Rewrite {
+    /// The new text, as `checked` gives it. Refuses with `text_changed` if
+    /// someone else rewrote it meanwhile, so that no words are overwritten.
+    /// `current` is what is stored, in a row this transaction holds.
+    pub fn over(self, current: &str, checked: impl Fn(&str) -> Result<String, Error>) -> Result<String, Error> {
+        let now = checked(&self.now)?;
+        // The same text twice is one save whose answer got lost.
+        if current == self.was || current == now {
+            Ok(now)
+        } else {
+            Err(Error::Conflict("text_changed"))
+        }
+    }
+}
+
 /// For a part of a change that may be left out, with
 /// `#[serde(default, deserialize_with = "given")]` on an `Option`. A `null`
 /// that is there has to fit `T`, and isn't taken for one that isn't.

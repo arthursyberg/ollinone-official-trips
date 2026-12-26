@@ -18,7 +18,7 @@ use crate::{
     access::{ToChange, id_in_path},
     app::App,
     error::Error,
-    input::{self, Body, TimeOfDay, given},
+    input::{self, Body, Rewrite, TimeOfDay, given},
     order::{self, Place},
     routes::days,
 };
@@ -106,12 +106,12 @@ async fn add(
 #[derive(Deserialize)]
 struct Changed {
     #[serde(default, deserialize_with = "given")]
-    name: Option<String>,
+    name: Option<Rewrite>,
     /// `null` for a Stop without a time.
     #[serde(default, deserialize_with = "given")]
     time: Option<Option<TimeOfDay>>,
     #[serde(default, deserialize_with = "given")]
-    note: Option<String>,
+    note: Option<Rewrite>,
     #[serde(default, deserialize_with = "given")]
     skipped: Option<bool>,
 }
@@ -122,16 +122,21 @@ async fn change(
     State(app): State<Arc<App>>,
     Body(new): Body<Changed>,
 ) -> Result<StatusCode, Error> {
-    let name = new.name.map(|name| input::line(&name, LONGEST_NAME)).transpose()?;
-    let note = new.note.map(|note| input::text(&note, LONGEST_NOTE)).transpose()?;
     let mut changes = app.database.begin().await?;
     days::lock(&mut changes, trip).await?;
-    let day: Option<Uuid> = sqlx::query_scalar("SELECT day_id FROM stops WHERE id = $1 AND trip_id = $2")
-        .bind(stop)
-        .bind(trip)
-        .fetch_optional(&mut *changes)
-        .await?
-        .ok_or(Error::NotFound)?;
+    let (day, name, note): (Option<Uuid>, String, String) =
+        sqlx::query_as("SELECT day_id, name, note FROM stops WHERE id = $1 AND trip_id = $2")
+            .bind(stop)
+            .bind(trip)
+            .fetch_optional(&mut *changes)
+            .await?
+            .ok_or(Error::NotFound)?;
+    let name = new
+        .name
+        .map(|new| new.over(&name, |text| input::line(text, LONGEST_NAME)));
+    let note = new
+        .note
+        .map(|new| new.over(&note, |text| input::text(text, LONGEST_NOTE)));
     if day.is_none() && new.skipped == Some(true) {
         return Err(Error::Conflict("no_day"));
     }
@@ -141,10 +146,10 @@ async fn change(
          WHERE id = $1",
     )
     .bind(stop)
-    .bind(name)
+    .bind(name.transpose()?)
     .bind(new.time.is_some())
     .bind(new.time.flatten())
-    .bind(note)
+    .bind(note.transpose()?)
     .bind(new.skipped)
     .execute(&mut *changes)
     .await?;

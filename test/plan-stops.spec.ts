@@ -275,7 +275,7 @@ test("the plan fits every screen, with whatever is written in it", async ({ sign
   const address = await make(ana, days, [`10:00 ${long}`, "Stargazing"], { startsOn: "2026-09-12" });
   const { days: real } = await (await ana.api.get(`/api${address}`)).json();
   const note = `Bring:\n- a coat\n- ${"x".repeat(200)}`;
-  await ana.api.patch(`/api${address}/stops/${real[0].items[0].id}`, { data: { note, skipped: true } });
+  await ana.api.patch(`/api${address}/stops/${real[0].items[0].id}`, { data: { note: { was: "", now: note }, skipped: true } });
   const page = await open(ana, address);
   await expect(rows(page, "Day 1")).toHaveCount(3);
   await fitsEveryScreen(page);

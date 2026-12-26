@@ -9,7 +9,15 @@ use axum::{Router, middleware};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower_http::compression::CompressionLayer;
 
-use crate::{clock::Clock, config::Config, guard, hub::Hub, live::{self, Live}, routes, sessions::Sessions};
+use crate::{
+    clock::Clock,
+    config::Config,
+    guard,
+    hub::Hub,
+    live::{self, Live},
+    routes,
+    sessions::Sessions,
+};
 
 /// Everything a route may need.
 pub struct App {
