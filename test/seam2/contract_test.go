@@ -189,14 +189,21 @@ func TestTripsVerifiesAndConfirmsARealUserDeletionNotice(t *testing.T) {
 	wantStatus(t, "deleted bo's /api/me", me(bo), http.StatusUnauthorized)
 }
 
-// Trips starts on the data the Hub kept. Once there are Trips to make, bo
-// should make one before the Uninstall and find it after the reinstall.
+// Trips starts on the data the Hub kept, so bo finds the Trip they made
+// before the Uninstall.
 func TestReinstallingStartsOnTheKeptData(t *testing.T) {
 	t.Parallel()
 	hub, admin := tripsHub(t)
 	wantStatus(t, "installing Trips", installTrips(t, admin), http.StatusCreated)
 	bo := inviteUser(t, hub, admin, "bo")
 	signInToTrips(t, bo)
+	made := bo.DoURLWithHeaders(http.MethodPost, tripsURL+"/api/trips",
+		map[string]any{"name": "Maine", "days": 6, "startsOn": "2026-09-12"}, http.Header{"Origin": {tripsURL}})
+	wantStatus(t, "making a Trip", made, http.StatusCreated)
+	before := tripsOf(t, bo)
+	if !strings.Contains(before, `"name":"Maine"`) {
+		t.Fatalf("bo's Trips = %s, want Maine", before)
+	}
 	wantStatus(t, "uninstalling Trips", uninstallTrips(t, admin), http.StatusNoContent)
 
 	kept := keptData(t, admin)
@@ -228,6 +235,17 @@ func TestReinstallingStartsOnTheKeptData(t *testing.T) {
 	if who.Username != "bo" {
 		t.Fatalf("/api/me says %+v, want bo", who)
 	}
+	if after := tripsOf(t, again); after != before {
+		t.Fatalf("bo's Trips after reinstalling = %s, want %s", after, before)
+	}
+}
+
+// tripsOf is the list of Trips that c sees, as Trips sends it.
+func tripsOf(t *testing.T, c *harness.Client) string {
+	t.Helper()
+	r := c.DoURL(http.MethodGet, tripsURL+"/api/trips", nil)
+	wantStatus(t, "listing Trips", r, http.StatusOK)
+	return string(r.Body)
 }
 
 type keptApp struct {
