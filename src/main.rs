@@ -18,6 +18,7 @@ mod look;
 mod order;
 mod photo;
 mod plan;
+mod postcards;
 mod printer;
 mod route;
 mod routes;

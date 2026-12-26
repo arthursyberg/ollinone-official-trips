@@ -24,6 +24,7 @@ use crate::{
     look::{Background, Colors, Look},
     order,
     plan::{self, Plan},
+    postcards::{self, Postcard},
     route::Route,
     routes::days::{self, MOST_DAYS},
     today::{self, Turn, Zone},
@@ -98,6 +99,7 @@ struct Opened {
     plan: Plan,
     route: Route,
     today: Vec<Turn>,
+    postcards: Vec<Postcard>,
 }
 
 async fn read(
@@ -120,11 +122,14 @@ async fn read(
     let plan = Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?;
     let route = Route::through(&plan);
     let today = today::turns(&plan, trip.part.traveling.then_some(&*user.id), &zone);
+    let begun = today::begun(&today, app.clock.now());
+    let postcards = postcards::of(&mut now, trip.id, &user.id, &plan, &route, begun).await?;
     Ok(Json(Opened {
         trip,
         plan,
         route,
         today,
+        postcards,
     }))
 }
 

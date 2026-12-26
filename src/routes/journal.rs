@@ -241,7 +241,7 @@ async fn add(
     Ok((StatusCode::CREATED, Json(json!({ "id": id }))))
 }
 
-async fn is_owner(app: &App, user: &User, trip: Uuid) -> sqlx::Result<bool> {
+pub async fn is_owner(app: &App, user: &User, trip: Uuid) -> sqlx::Result<bool> {
     let part = part(&app.database, user, trip).await?;
     Ok(part.is_some_and(|part| part.role == Role::Owner))
 }

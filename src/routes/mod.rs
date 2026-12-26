@@ -17,6 +17,7 @@ pub mod notices;
 pub mod pages;
 pub mod people;
 pub mod photos;
+pub mod postcards;
 pub mod stops;
 #[cfg(feature = "test-clock")]
 pub mod test_clock;

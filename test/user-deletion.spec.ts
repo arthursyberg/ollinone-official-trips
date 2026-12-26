@@ -142,6 +142,7 @@ test("nothing Trips tells anyone names a deleted User any more", async ({ signIn
     const paths = [
       "/api/me",
       "/api/trips",
+      "/api/postcards",
       "/api/recently-deleted",
       ...[anas, bens].flatMap((at) => [at, `${at}/people`, `${at}/journal`]),
     ];

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   test as base,
   type APIRequestContext,
@@ -105,7 +106,12 @@ export const test = base.extend<Fixtures>({
       await ask("post", `${trip}/journal`, { day: days[0].id, text: "First lighthouse before lunch" });
       const sent = await owner.api.post(`${trip}/photos`, { multipart: upload({ day: days[1].id, town: 4979975 }) });
       if (!sent.ok()) throw new Error(`a photo: ${sent.status()}`);
-      await ask("put", `${trip}/letters`, { photos: [(await sent.json()).id] });
+      const photos = [(await sent.json()).id];
+      await ask("put", `${trip}/letters`, { photos });
+      await ask("post", `${trip}/postcards`, {
+        ...{ id: randomUUID(), town: 4979975, photos },
+        ...{ message: "Eleven sails came round the point", to: "The kitchen fridge" },
+      });
       return trip;
     });
   },

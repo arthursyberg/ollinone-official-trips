@@ -69,6 +69,13 @@ pub fn turns(plan: &Plan, traveler: Option<&str>, Zone(zone): &Zone) -> Vec<Turn
     }
 }
 
+/// How many Days of a Trip have begun by now: none before it, and more than any
+/// Trip has once it is over. Flying back over the date line ends none of them.
+pub fn begun(turns: &[Turn], now: DateTime<Utc>) -> usize {
+    let past = turns.iter().take_while(|turn| turn.from <= now);
+    past.map(|turn| turn.day.unwrap_or(usize::MAX)).max().unwrap_or(0)
+}
+
 /// Where a Trip goes, as far as it matters for the clocks.
 struct Way {
     first: NaiveDate,

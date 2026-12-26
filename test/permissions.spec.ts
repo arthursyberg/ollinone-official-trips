@@ -115,6 +115,13 @@ const routes: Record<string, Row> = {
   "POST /api/trips/{trip}/photos": toChange(201, (ids: Ids) => ({ multipart: upload({ day: ids["{day}"] }) })),
   "GET /api/trips/{trip}/photos/{photo}": toSee(200),
   "GET /api/trips/{trip}/photos/{photo}/small": toSee(200),
+  "GET /api/postcards": signedIn(200),
+  "POST /api/trips/{trip}/postcards": toChange(201, () => ({
+    data: { id: randomUUID(), town: STONINGTON, message: "Sails", to: "", photos: [] },
+  })),
+  // The card is the Owner's. test/postcards.spec.ts has what another author may do.
+  "PATCH /api/trips/{trip}/postcards/{postcard}": toShare(204, { to: { was: "Theo", now: "Grandma" } }),
+  "DELETE /api/trips/{trip}/postcards/{postcard}": toShare(204),
   "POST /api/trips/{trip}/towns/guess": toChange(200, { address: "45 Main St, Stonington, ME 04681" }),
   "POST /api/trips/{trip}/towns/nearest": toChange(200, { lat: 44.1562, lon: -68.6667 }),
   "POST /api/trips/{trip}/towns/search": toChange(200, { name: "Stonington" }),
@@ -130,6 +137,7 @@ const open: Record<string, Row> = {
   "POST /ollinone/notices": all(401, {}),
 };
 
+const STONINGTON = 4979975;
 /** Is in the confirmation number, the file and its name, of every Trip. */
 const SECRET = "HB4419";
 
@@ -163,6 +171,8 @@ async function prepare(owner: APIRequestContext, june: string) {
   const day = days[1].id;
   ids["{entry}"] = (await (await owner.post(`${at}/journal`, { data: { day, text: "First!" } })).json()).id;
   ids["{photo}"] = (await (await owner.post(`${at}/photos`, { multipart: upload({ day }) })).json()).id;
+  const card = { id: randomUUID(), town: STONINGTON, message: "", to: "Theo", photos: [] };
+  ids["{postcard}"] = (await (await owner.post(`${at}/postcards`, { data: card })).json()).id;
   return { trip, share, ids };
 }
 
