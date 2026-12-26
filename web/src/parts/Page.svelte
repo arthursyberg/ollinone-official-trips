@@ -1,0 +1,86 @@
+<!--
+  What every page stands in: its title, the bar on top, and for a Trip its name
+  in giant letters on its background, with buttons and tabs. The whole page
+  wears the Look, and Coral without one.
+
+  Inside, `name` is the page's <h1>. A page without it writes its own.
+-->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import { outsideTrips, type Look } from "../look.ts";
+  import { places as everywhere, type Link } from "../places.ts";
+  import Background from "./Background.svelte";
+  import Header from "./Header.svelte";
+  import Lettering from "./Lettering.svelte";
+  import Tabs from "./Tabs.svelte";
+
+  interface Props {
+    /** For the browser's tab. */
+    title: string;
+    look?: Look;
+    name?: string;
+    photos?: string[];
+    /** Beside the name, or in the bar on top if there is none. */
+    actions?: Snippet;
+    tabs?: Link[];
+    places?: Link[];
+    children: Snippet;
+  }
+  let { title, look = outsideTrips, name, photos, actions, tabs, places = everywhere, children }: Props = $props();
+
+  // On <html>, so that dialogs and the space around the page wear it too.
+  $effect.pre(() => {
+    document.documentElement.dataset.colors = look.colors;
+    return () => (document.documentElement.dataset.colors = outsideTrips.colors);
+  });
+</script>
+
+<svelte:head><title>{title === "Trips" ? title : `${title} · Trips`}</title></svelte:head>
+
+<Header {places} action={name ? undefined : actions} />
+<main>
+  {#if name}
+    <div class="banner">
+      <Background background={look.background} />
+      <div class="front">
+        <h1><Lettering {name} {photos} /></h1>
+        {#if actions}<div class="buttons">{@render actions()}</div>{/if}
+      </div>
+      {#if tabs}<Tabs label={name} {tabs} />{/if}
+    </div>
+  {/if}
+  <div class="content">{@render children()}</div>
+</main>
+
+<style>
+  .banner {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .front {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 1rem 2rem;
+    padding: 0.25rem var(--edge) 0.6rem;
+  }
+
+  h1 {
+    flex: 1 1 24rem;
+    min-width: 0;
+    margin: 0;
+    font-size: clamp(6rem, 8vw, 7.5rem);
+  }
+
+  .content {
+    padding: 2rem var(--edge) 4rem;
+  }
+
+  @media (max-width: 34rem) {
+    h1 {
+      flex-basis: 100%;
+    }
+  }
+</style>

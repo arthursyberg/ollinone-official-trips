@@ -1,0 +1,139 @@
+/*
+ * The 8 color sets. Whatever has `data-colors` wears one, with everything in
+ * it; the page itself wears one on <html>.
+ *
+ * ground, second, shape, deep, light and letter-1 to letter-3 are the spec's
+ * table. on-ground and on-second are the colors for text on those two. accent
+ * is for links, times and the one button that matters most: it reads on light,
+ * on panel and under light text. New pairings of text and color must reach a
+ * contrast of 4.5 to 1, which test/look.spec.ts checks for every set.
+ */
+[data-colors="coral"] {
+  --ground: #f0503c;
+  --second: #2f7f74;
+  --shape: #ffe9d6;
+  --deep: #0f3d3a;
+  --light: #fff6e6;
+  --on-ground: #2b0b07;
+  --on-second: #ffffff;
+  --accent: #c13424;
+  --panel: #ffe8d7;
+  --soft: #ffd9c2;
+  --letter-1: #58aaa0;
+  --letter-2: #ff9d8a;
+  --letter-3: #ffd8c2;
+}
+[data-colors="lagoon"] {
+  --ground: #2fb3a3;
+  --second: #ff8f7d;
+  --shape: #fff0dc;
+  --deep: #0b3f44;
+  --light: #fffaf0;
+  --on-ground: #05292c;
+  --on-second: #05292c;
+  --accent: #b03f2c;
+  --panel: #fff0dc;
+  --soft: #ffd3c4;
+  --letter-1: #ff8f7d;
+  --letter-2: #fff0dc;
+  --letter-3: #ffc26e;
+}
+[data-colors="plum"] {
+  --ground: #6b2454;
+  --second: #f0784f;
+  --shape: #ffc9a8;
+  --deep: #30102a;
+  --light: #fff1e8;
+  --on-ground: #fff1e8;
+  --on-second: #30102a;
+  --accent: #b0431f;
+  --panel: #ffe0cd;
+  --soft: #ffc9a8;
+  --letter-1: #f0784f;
+  --letter-2: #ffc9a8;
+  --letter-3: #e58fb4;
+}
+[data-colors="moss"] {
+  --ground: #3f7a4b;
+  --second: #f3b6c0;
+  --shape: #fbe7d0;
+  --deep: #163a26;
+  --light: #fdf6ea;
+  --on-ground: #ffffff;
+  --on-second: #163a26;
+  --accent: #a8405a;
+  --panel: #fbe7d0;
+  --soft: #f9d3d2;
+  --letter-1: #f3b6c0;
+  --letter-2: #fbe7d0;
+  --letter-3: #e9784f;
+}
+[data-colors="rose"] {
+  --ground: #f7a8b4;
+  --second: #b3263f;
+  --shape: #fff3ec;
+  --deep: #4f1024;
+  --light: #fff6f1;
+  --on-ground: #4f1024;
+  --on-second: #fff6f1;
+  --accent: #b3263f;
+  --panel: #fde3e3;
+  --soft: #fcd3d6;
+  --letter-1: #b3263f;
+  --letter-2: #fff3ec;
+  --letter-3: #5fae9d;
+}
+[data-colors="clay"] {
+  --ground: #d9703a;
+  --second: #7a2b2f;
+  --shape: #f8dcb4;
+  --deep: #3e1719;
+  --light: #fff3e2;
+  --on-ground: #2e0d0d;
+  --on-second: #fff3e2;
+  --accent: #a34717;
+  --panel: #fbe8cc;
+  --soft: #f8dcb4;
+  --letter-1: #7a2b2f;
+  --letter-2: #f8dcb4;
+  --letter-3: #8fb8a4;
+}
+[data-colors="mint"] {
+  --ground: #a9dcc6;
+  --second: #e2553f;
+  --shape: #fffaf0;
+  --deep: #12403b;
+  --light: #fffaf0;
+  --on-ground: #12403b;
+  --on-second: #001a17;
+  --accent: #b93a26;
+  --panel: #e4f3ea;
+  --soft: #cfeade;
+  --letter-1: #e2553f;
+  --letter-2: #2e8577;
+  --letter-3: #f6b08e;
+}
+[data-colors="lilac"] {
+  --ground: #c5aee0;
+  --second: #2f6b57;
+  --shape: #ffe6dc;
+  --deep: #33204f;
+  --light: #fbf5ff;
+  --on-ground: #33204f;
+  --on-second: #fbf5ff;
+  --accent: #2f6b57;
+  --panel: #efe5fa;
+  --soft: #e3d5f2;
+  --letter-1: #2f6b57;
+  --letter-2: #ff8d78;
+  --letter-3: #ffe6dc;
+}
+
+/* Made from the set, so they are worked out again wherever one is worn. */
+[data-colors] {
+  /* Text that matters less, on light, panel, soft or white. */
+  --quiet: color-mix(in srgb, var(--deep) 80%, var(--light));
+  /* The edge of a field, and a line between rows. */
+  --edge-line: color-mix(in srgb, var(--deep) 60%, var(--panel));
+  --line: color-mix(in srgb, var(--ground) 25%, var(--light));
+}

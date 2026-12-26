@@ -7,7 +7,7 @@ export default async function setup() {
   const inherit = { stdio: "inherit" } as const;
   if (!process.env.TRIPS_IMAGE) {
     execFileSync("cargo", ["build", "--quiet", "--features", "test-clock"], inherit);
-    execFileSync("npx", ["vite", "build", "--logLevel", "warn"], inherit);
+    execFileSync("npx", ["vite", "build", "--mode", "test", "--logLevel", "warn"], inherit);
   }
 
   const name = `trips-test-postgres-${randomBytes(4).toString("hex")}`;

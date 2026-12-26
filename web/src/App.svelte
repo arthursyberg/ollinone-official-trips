@@ -4,12 +4,13 @@
   import HubSilent from "./pages/HubSilent.svelte";
   import NotFound from "./pages/NotFound.svelte";
   import SignedOut from "./pages/SignedOut.svelte";
-  import Header from "./parts/Header.svelte";
-  import { at, find } from "./router.svelte.ts";
+  import { at, find, type Page } from "./router.svelte.ts";
+  import { pages as test } from "./test/pages.ts";
 
-  // Every page that needs a session. A new one goes here.
-  const pages = {
+  // Every page that needs a session, each in a parts/Page.svelte. A new one goes here.
+  const pages: Record<string, Page> = {
     "/": Home,
+    ...test,
   };
 
   const signedOut = $derived(at.path === "/signed-out");
@@ -21,14 +22,11 @@
 {#if signedOut}
   <SignedOut />
 {:else if me.username}
-  <Header />
-  <main>
-    {#if found}
-      <found.Page params={found.params} />
-    {:else}
-      <NotFound />
-    {/if}
-  </main>
+  {#if found}
+    <found.Page params={found.params} />
+  {:else}
+    <NotFound />
+  {/if}
 {:else if me.hubSilent}
   <HubSilent />
 {/if}

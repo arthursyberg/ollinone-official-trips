@@ -38,3 +38,12 @@ test("nobody can set its clock", async ({ signIn, stranger, hub }) => {
   expect((await ana.api.get("/api/me")).status()).toBe(200);
   expect(hub.renewalsAsked).toBe(0);
 });
+
+test("has no pages for the tests", async ({ signIn }) => {
+  const ana = await signIn("ana");
+  const shell = await (await ana.api.get("/")).text();
+  const [, script] = /<script[^>]* src="([^"]+)"/.exec(shell)!;
+  const pages = await (await ana.api.get(script!)).text();
+  expect(pages).toContain("Your trips");
+  expect(pages).not.toContain("/parts");
+});

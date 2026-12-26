@@ -1,23 +1,31 @@
-@import "@fontsource-variable/figtree/wght.css";
-@import "@fontsource/bowlby-one/400.css";
+@import "./fonts.css";
+@import "./looks.css";
 
-/* Coral, which everything outside a Trip wears (the spec's table of color sets). */
+/*
+ * What pages are made of, besides the components in parts/: plain elements,
+ * and a few classes for them. Each class says what it is for. web/src/test
+ * has a page with all of them.
+ */
+
 :root {
-  --ground: #f0503c;
-  --second: #2f7f74;
-  --shape: #ffe9d6;
-  --deep: #0f3d3a;
-  --light: #fff6e6;
-  --on-ground: #2b0b07;
+  /* A television is looked at from the sofa. */
+  font-size: max(100%, 0.625vw);
 
-  --text: "Figtree Variable", system-ui, sans-serif;
-  --lettering: "Bowlby One", "Arial Black", system-ui, sans-serif;
-  /* The space between a page and the edge of the screen. */
-  --edge: clamp(1rem, 4vw, 4.5rem);
+  /* The space between a page and the edge of the screen, which keeps wide pages from going on forever. */
+  --edge: max(clamp(1rem, 4vw, 3.5rem), (100vw - 100rem) / 2);
+  --round: 0.5rem;
+  --shadow: 0 0.6rem 1.4rem rgb(0 0 0 / 0.16);
 
+  scroll-padding: 1rem;
   background: var(--light);
   color: var(--deep);
-  font: 1.0625rem / 1.5 var(--text);
+  font-family: var(--text);
+  line-height: 1.5;
+  accent-color: var(--deep);
+}
+
+:root:has(dialog:open) {
+  overflow: hidden;
 }
 
 *,
@@ -28,29 +36,74 @@
 
 body {
   margin: 0;
+  font-size: 1.0625rem;
   overflow-wrap: break-word;
 }
 
-main {
-  padding: 2rem var(--edge);
+h1,
+h2,
+h3 {
+  margin: 0 0 1rem;
+  text-wrap: balance;
 }
 
-h1 {
+h1,
+h2 {
+  font: 1.9rem / 1.2 var(--lettering);
+}
+
+h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+p {
   margin: 0 0 1rem;
-  font: 1.75rem / 1.2 var(--lettering);
 }
 
 a {
   color: inherit;
+  text-underline-offset: 0.2em;
 }
+
+/* A light ring in a dark one shows on every color. */
+:focus-visible {
+  outline: 3px solid var(--deep);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--light);
+}
+
+/* For screen readers only. */
+.spoken {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Text that matters less. */
+.quiet {
+  color: var(--quiet);
+  font-size: 0.95em;
+}
+
+/* ---- Buttons: a <button>, or a link with the class `button` ---- */
 
 button,
 .button {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0.6rem 1.1rem;
-  border: 0;
-  border-radius: 0.5rem;
+  max-width: 100%;
+  padding: 0.6rem 1.35rem;
+  border: 2px solid transparent;
+  border-radius: var(--round);
   background: var(--deep);
   color: var(--light);
   font: 600 1rem / 1.5 var(--text);
@@ -59,7 +112,172 @@ button,
   cursor: pointer;
 }
 
-:focus-visible {
-  outline: 3px solid var(--deep);
-  outline-offset: 3px;
+/* The one that matters most on a page. */
+.accent {
+  background: var(--accent);
+}
+
+/* One of many, or one beside something that matters more. */
+.soft {
+  background: var(--soft);
+  color: var(--deep);
+}
+
+/* Adds something to a list, or picks from one. */
+.outline {
+  border-color: currentColor;
+  background: transparent;
+  color: var(--deep);
+}
+
+/* Only an icon, or words that need no box. An icon alone needs an `aria-label`. */
+.bare {
+  padding: 0.5rem;
+  background: transparent;
+  color: inherit;
+}
+
+/* As wide as where it stands. */
+.wide {
+  display: flex;
+  width: 100%;
+}
+
+:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  button:not(:disabled):hover,
+  .button:hover {
+    filter: brightness(1.12);
+  }
+
+  .soft:not(:disabled):hover,
+  .outline:not(:disabled):hover,
+  .bare:not(:disabled):hover {
+    filter: none;
+    background: color-mix(in srgb, currentColor 12%, var(--panel));
+  }
+
+  .bare:not(:disabled):hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+}
+
+/* Buttons side by side, or under each other where there's no room. */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* ---- A checkbox: <label class="check"><input type="checkbox" /> Going on this trip</label> ---- */
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin: 0.2rem;
+}
+
+/* ---- Surfaces ---- */
+
+/* Something beside the main thing: a form, a list of Ideas, a note. */
+.panel {
+  padding: 1.25rem;
+  border-radius: 0.6rem;
+  background: var(--panel);
+}
+
+/* The same in dark, for what stands out: a Booking on a Day, photos being added. */
+.deep {
+  --quiet: color-mix(in srgb, var(--light) 85%, var(--deep));
+  --line: color-mix(in srgb, var(--light) 25%, var(--deep));
+
+  background: var(--deep);
+  color: var(--light);
+}
+
+/* One thing in a list that has a lot to say, such as a Booking. */
+.card {
+  overflow: hidden;
+  padding: 1.1rem 1.25rem;
+  border-radius: 0.6rem;
+  background: #fff;
+  box-shadow: 0 0.15rem 0.5rem rgb(0 0 0 / 0.14);
+}
+
+/* Something to look at and settle, with a button that settles it. The same in every color set. */
+.warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 1.1rem;
+  background: #ffd98f;
+  color: #3b2501;
+}
+
+.warning button {
+  background: #3b2501;
+  color: #fff;
+}
+
+/* A printed photo, for an <img>. */
+.photo {
+  display: block;
+  max-width: 100%;
+  border: 0.5rem solid #fff;
+  box-shadow: 0 0.2rem 0.7rem rgb(0 0 0 / 0.22);
+}
+
+/* A list with a line under each row. */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li {
+  padding: 0.75rem 0;
+  border-bottom: 2px solid var(--line);
+}
+
+/* A list of parts/Greetings.svelte, each tilted a little, with words under it. */
+.greetings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 2rem 2.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.greetings > li {
+  min-width: 0;
+  --tilt: 1deg;
+}
+
+.greetings > li:nth-child(odd) {
+  --tilt: -1deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

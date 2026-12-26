@@ -9,7 +9,8 @@ RUN npm ci
 COPY vite.config.ts ./
 COPY apps apps
 COPY web web
-RUN npm run build
+ARG FEATURES=""
+RUN npm run build -- ${FEATURES:+--mode test}
 
 FROM rust:1.100-alpine AS server
 WORKDIR /src
@@ -18,8 +19,8 @@ COPY Cargo.toml Cargo.lock build.rs ./
 RUN mkdir src migrations && echo 'fn main() {}' > src/main.rs && cargo build --release --locked && rm -r src
 COPY migrations migrations
 COPY src src
-# Test images only: `test-clock` lets anyone set the clock. Empty in every
-# released image.
+# Test images only: `test-clock` lets anyone set the clock, and the pages above
+# then include web/src/test. Empty in every released image.
 ARG FEATURES=""
 RUN touch build.rs src/main.rs && cargo build --release --locked --features "$FEATURES"
 

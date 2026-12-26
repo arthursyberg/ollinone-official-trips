@@ -1,4 +1,9 @@
-<svelte:head><title>Trips</title></svelte:head>
+<script lang="ts">
+  import Empty from "../parts/Empty.svelte";
+  import Page from "../parts/Page.svelte";
+</script>
 
-<h1>Your trips</h1>
-<p>No trips yet.</p>
+<Page title="Trips">
+  <h1>Your trips</h1>
+  <Empty title="No trips yet." />
+</Page>
