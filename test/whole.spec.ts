@@ -15,6 +15,7 @@ test("nothing on a page moves when its fonts come late, or not at all", async ({
     await route.fallback();
   });
   await page.goto(address, { waitUntil: "commit" });
+  await expect(page.getByText("Loading…")).toBeVisible();
   const share = page.getByRole("button", { name: "Share" });
   await expect(share).toBeVisible();
   const before = await share.boundingBox();

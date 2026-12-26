@@ -17,6 +17,7 @@
 
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import Problem from "./Problem.svelte";
 
   /** `shown` is the id of the photo that is open, or `undefined` for none. */
   let { photos, shown = $bindable() }: { photos: ShownPhoto[]; shown: string | undefined } = $props();
@@ -43,6 +44,9 @@
   $effect(() => {
     for (const near of [photos[index + 1], photos[index - 1]]) if (photo && near) new Image().src = near.src;
   });
+
+  /** The photo that couldn't be loaded, if it is the one that is open. */
+  let lost = $state("");
 
   /** Also for `cancel`, as `close` comes only after someone may have opened a photo again. */
   const close = () => (shown = undefined);
@@ -76,9 +80,20 @@
       onpointerup={swipe}
       onpointercancel={() => (from = undefined)}
     >
-      {#key photo.id}
-        <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} draggable="false" />
-      {/key}
+      {#if lost === photo.id}
+        <div class="lost"><Problem retry={() => (lost = "")}>This photo couldn’t be loaded.</Problem></div>
+      {:else}
+        {#key photo.id}
+          <img
+            src={photo.src}
+            alt={photo.alt}
+            width={photo.width}
+            height={photo.height}
+            draggable="false"
+            onerror={() => (lost = shown!)}
+          />
+        {/key}
+      {/if}
     </div>
     <footer>
       <button class="bare" aria-label="Previous photo" aria-disabled={index === 0} onclick={() => step(-1)}>
@@ -125,6 +140,11 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+  }
+
+  /* Below the cross. */
+  .lost {
+    padding: 5rem 1rem 1rem;
   }
 
   footer {

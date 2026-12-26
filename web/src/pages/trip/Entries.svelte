@@ -43,6 +43,8 @@
       },
     );
   });
+  /** The photos that couldn't be loaded. */
+  let lost = $state<string[]>([]);
   /** What a change needs next. If it can't be loaded, the page says so. */
   const reload = () => load().catch(() => {});
 
@@ -116,19 +118,26 @@
             style:--ratio={entry.photo && entry.photo.width / entry.photo.height}
           >
             {#if isPhoto(entry)}
-              <button class="look" onclick={() => (shown = entry.id)}>
-                <img
-                  class="photo"
-                  src={photoAt(trip.id, entry.id, "small")}
-                  srcset="{photoAt(trip.id, entry.id, 'small')} 1024w, {photoAt(trip.id, entry.id)} 2560w"
-                  sizes="(max-width: 40rem) 100vw, 30rem"
-                  alt={altOf(entry, trip)}
-                  width={entry.photo.width}
-                  height={entry.photo.height}
-                  loading="lazy"
-                />
-                <span class="spoken">Open large</span>
-              </button>
+              {#if lost.includes(entry.id)}
+                <Problem retry={() => (lost = lost.filter((id) => id !== entry.id))}>
+                  This photo couldn’t be loaded.
+                </Problem>
+              {:else}
+                <button class="look" onclick={() => (shown = entry.id)}>
+                  <img
+                    class="photo"
+                    src={photoAt(trip.id, entry.id, "small")}
+                    srcset="{photoAt(trip.id, entry.id, 'small')} 1024w, {photoAt(trip.id, entry.id)} 2560w"
+                    sizes="(max-width: 40rem) 100vw, 30rem"
+                    alt={altOf(entry, trip)}
+                    width={entry.photo.width}
+                    height={entry.photo.height}
+                    loading="lazy"
+                    onerror={() => (lost = [...lost, entry.id])}
+                  />
+                  <span class="spoken">Open large</span>
+                </button>
+              {/if}
             {:else}
               <p class="text">{entry.text}</p>
             {/if}

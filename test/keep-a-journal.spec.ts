@@ -359,11 +359,11 @@ test("a Viewer sees everything and can change nothing, and an Editor only their 
   expect(names.map((name) => name.trim())).toEqual(["Itinerary PDF", "Open large", "Open large", "Open large"]);
 
   const editor = await open(june, `${maine.page}/journal`);
-  await expect(button(editor, /^More for/)).toHaveCount(1);
+  await expect(button(editor, /^More for (?!this trip)/)).toHaveCount(1);
   await button(editor, "More for the note by June").click();
   await expect(button(editor, "Edit")).toBeVisible();
   const owner = await open(nora, `${maine.page}/journal`);
-  await expect(button(owner, /^More for/)).toHaveCount(5);
+  await expect(button(owner, /^More for (?!this trip)/)).toHaveCount(5);
   await button(owner, "More for the note by June").click();
   await expect(button(owner, "Remove this note")).toBeVisible();
   await expect(button(owner, "Edit")).toBeHidden();
@@ -451,4 +451,33 @@ test("the Journal, its forms, the photos being added and the large photo fit eve
   await expect(panel(page).getByText("Not added")).toBeVisible();
   await expect(button(panel(page), "Try again")).toBeVisible();
   await fitsEveryScreen(page);
+});
+
+test("a photo that couldn't be loaded says so, small and large, and can be asked for again", async ({
+  signIn,
+  open,
+}) => {
+  const nora = await signIn("Nora");
+  const maine = await Maine.start(nora);
+  await maine.photo(nora, maine.days[0]!, { text: "Red" });
+  const page = await open(nora, "/about");
+  let lost = true;
+  await page.route("**/api/**/photos/**", (route) => (lost ? route.abort() : route.fallback()));
+  await page.goto(`${maine.page}/journal`);
+  const problem = page.getByRole("alert");
+  await expect(problem).toContainText("This photo couldn’t be loaded.");
+  await fitsEveryScreen(page);
+  lost = false;
+  await button(page, "Try again").click();
+  const red = page.getByRole("img", { name: "Red" });
+  await expect.poll(() => red.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(problem).toHaveCount(0);
+  lost = true;
+  await button(page, "Red Open large").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("This photo couldn’t be loaded.");
+  await fitsEveryScreen(page);
+  lost = false;
+  await button(dialog(page), "Try again").click();
+  await expect(large(page, "Red")).toBeVisible();
+  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
 });

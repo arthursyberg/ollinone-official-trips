@@ -9,6 +9,7 @@
   import RecentlyDeleted from "./pages/RecentlyDeleted.svelte";
   import SignedOut from "./pages/SignedOut.svelte";
   import Trip from "./pages/Trip.svelte";
+  import Loading from "./parts/Loading.svelte";
   import { at, find, type Page } from "./router.svelte.ts";
   import { pages as test } from "./test/pages.ts";
 
@@ -31,7 +32,7 @@
 </script>
 
 {#if !fonts.ready}
-  <!-- Nothing yet: the fonts nearly always come before the first answer. -->
+  <Loading />
 {:else if signedOut}
   <SignedOut />
 {:else if me.username}
