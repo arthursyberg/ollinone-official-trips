@@ -40,6 +40,14 @@ _Avoid_: Diary, blog, album, memories
 How a **Trip** opens once it is over: its cover photo, **Route** and **Journal** first, with skipped **Stops** hidden and **Bookings** folded away. It is the same **Trip**, still open to changes, not a copy.
 _Avoid_: Archive, memory, album, scrapbook
 
+**Postcard**:
+A card for one of a **Trip**'s **Towns**, with **Users**' own photos on the front and a short message on the back. It stays in Trips and is never sent.
+_Avoid_: Card, souvenir, stamp
+
+**Look**:
+The color set and geometric background a **Trip** wears. It never depends on where the **Trip** goes.
+_Avoid_: Theme, style, skin
+
 ## People
 
 **Owner**:
