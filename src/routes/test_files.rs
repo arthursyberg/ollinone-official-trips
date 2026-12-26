@@ -1,7 +1,7 @@
 //! `/test/files` stands in for uploads: `POST /test/files/{trip}` keeps a file
 //! for a Trip, and `GET` counts all there are. Only test builds have it.
 
-use std::{fs, path::Path, sync::Arc};
+use std::{fs, io::ErrorKind, path::Path, sync::Arc};
 
 use axum::{
     Router,
@@ -32,7 +32,11 @@ fn files_in(folder: &Path) -> std::io::Result<usize> {
     fs::read_dir(folder)?.try_fold(0, |count, entry| {
         let entry = entry?;
         let more = if entry.file_type()?.is_dir() {
-            files_in(&entry.path())?
+            match files_in(&entry.path()) {
+                // Erased while this counts.
+                Err(error) if error.kind() == ErrorKind::NotFound => 0,
+                found => found?,
+            }
         } else {
             1
         };

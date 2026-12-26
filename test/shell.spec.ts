@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./harness/index.ts";
+import { expect, lose, test } from "./harness/index.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 // `/parts` is a page of a test build only, with every part in a page's shell.
@@ -121,7 +121,7 @@ test("changing the Look changes the whole page, and leaving it brings Coral back
 
 test("a sign-out that didn't work says so, and can be tried again", async ({ signIn, open }) => {
   const page = await open(await signIn("ana"));
-  await page.route("**/auth/sign-out", (route) => route.abort(), { times: 1 });
+  await lose(page, "POST", "**/auth/sign-out");
   await page.getByRole("button", { name: "ana" }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("You’re still signed in");

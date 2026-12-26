@@ -132,7 +132,7 @@ test("deleting and bringing back say so when they didn’t work, and can be trie
   await button(page, "Try again").click();
   await expect(page.getByText("No trips yet", { exact: true })).toBeVisible();
 
-  await lose(page, "GET");
+  await lose(page, "GET", "**/api/recently-deleted");
   await page.getByRole("link", { name: "Recently deleted" }).click();
   await expect(page.getByRole("alert")).toContainText("couldn’t be loaded");
   await button(page, "Try again").click();

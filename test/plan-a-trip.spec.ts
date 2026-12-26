@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test, type Person } from "./harness/index.ts";
+import { expect, lose, test, type Person } from "./harness/index.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 /** Makes a Trip and gives the address of its page. */
@@ -183,17 +183,16 @@ test("the Look can be tried on before it is used", async ({ signIn, open }) => {
 
 test("a change that wasn't saved says so, keeps what was typed and can be tried again", async ({ signIn, open }) => {
   const page = await open(await signIn("ana"));
-  const lose = () => page.route("**/api/**", (route) => route.abort(), { times: 1 });
   await button(page, "Plan a trip").click();
   await page.getByLabel("Name").fill("Maine");
-  await lose();
+  await lose(page, "POST");
   await button(page, "Make this trip").click();
   await expect(page.getByRole("alert")).toContainText("wasn’t saved");
   await expect(page.getByLabel("Name")).toHaveValue("Maine");
   await button(page, "Try again").click();
   await expect(dayList(page)).toHaveCount(1);
 
-  await lose();
+  await lose(page, "POST");
   await button(page, "Add a day").click();
   await expect(page.getByRole("alert")).toContainText("wasn’t saved");
   await expect(page.getByRole("alert")).toBeInViewport();
@@ -206,15 +205,13 @@ test("pages that couldn't load what they show say so, and can try again", async 
   const ana = await signIn("ana");
   const address = await make(ana);
   const page = await open(ana, "/signed-out");
-  for (const [path, heading] of [
-    ["/", "Coming up"],
-    [address, "Maine"],
+  for (const [path, asked, heading] of [
+    ["/", "**/api/trips", "Coming up"],
+    [address, `**/api${address}`, "Maine"],
   ] as const) {
-    await page.route("**/api/trips**", (route) => route.abort(), { times: 1 });
-    await page.route("**/api/trips/**", (route) => route.abort(), { times: 1 });
+    await lose(page, "GET", asked);
     await page.goto(path);
     await expect(page.getByRole("alert")).toBeVisible();
-    await page.unrouteAll();
     await button(page, "Try again").click();
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
   }

@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test, type Person } from "./harness/index.ts";
+import { expect, lose, test, type Person } from "./harness/index.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 /** Makes a Trip and gives the address of its page. */
@@ -120,6 +120,7 @@ test("sharing with everyone says what it means, and who keeps access when it sto
   const kim = await signIn("Kim");
   expect((await kim.api.get(`/api${address}`)).status()).toBe(200);
   await button(everyone, "Stop sharing with everyone").click();
+  await expect(everyone.getByRole("heading")).toHaveText("Share with everyone");
   await expect(rows(page)).toHaveText([/Nora/, /Theo/, /June\s*Editor/]);
   expect((await kim.api.get(`/api${address}`)).status()).toBe(404);
 });
@@ -213,17 +214,16 @@ test("a change to who sees a Trip that wasn't saved says so, and can be tried ag
   const nora = await signIn("Nora");
   await signIn("Theo");
   const page = await open(nora, await make(nora));
-  const lose = () => page.route("**/api/**", (route) => route.abort(), { times: 1 });
   const alert = page.getByRole("dialog").getByRole("alert");
   await expect(button(page, "Share")).toBeVisible();
-  await lose();
+  await lose(page, "GET", "**/people");
   await button(page, "Share").click();
   await expect(alert).toBeVisible();
   await button(alert, "Try again").click();
   const going = row(page, "Nora").getByLabel("Going on this trip");
   await expect(going).toBeVisible();
 
-  await lose();
+  await lose(page, "PUT");
   await going.click();
   await expect(alert).toContainText("wasn’t saved");
   await expect(alert).toBeInViewport();
@@ -233,7 +233,7 @@ test("a change to who sees a Trip that wasn't saved says so, and can be tried ag
 
   await button(page, "Add someone").click();
   await page.getByLabel("Who").selectOption("Theo");
-  await lose();
+  await lose(page, "PUT");
   await button(page, "Add").click();
   await expect(alert).toBeVisible();
   await expect(page.getByLabel("Who").locator("option:checked")).toHaveText("Theo");
