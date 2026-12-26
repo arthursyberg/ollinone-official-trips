@@ -87,7 +87,7 @@ impl Han {
     }
 }
 
-/// How long one PDF may get, in letters: this takes 300 MB while it is made. Each
+/// How long one PDF may get, in letters: this takes up to 400 MB while it is made. Each
 /// thing on a Day takes some too, whatever it says.
 const LONGEST: usize = 600_000;
 const LETTERS_IN_AN_ENTRY: usize = 200;
