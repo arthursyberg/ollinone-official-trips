@@ -1,7 +1,9 @@
-# Addresses of hotels, museums, stations and sights as their sites and travel sites write them, and the Town each is in.
-# Several names are ways to spell it, or a part of it that is as right. They were collected before the matching was
-# written. Those marked `aside` were not looked at until it was done, and those marked `small` were collected after it,
-# all in small places. Never change the matching for one address.
+# Addresses of public places such as hotels, museums and stations, and the Town each is in. About a quarter were copied
+# from search results. The rest were written down from memory, in the way each country writes them, and not checked one by one.
+# Several names are ways to spell the Town, or a part of it that is as right.
+# Those without a set were used to work out the matching. Those marked `aside` were first tried when it seemed done, and
+# those marked `small`, all in small places, after that. The matching was changed a little since, with both in view,
+# so none of them is unseen any more. Never change the matching for one address.
 # address	town	country	set
 Haraldsheimveien 4, Oslo, Norway	Oslo	Norway
 Evangervegen 68, Voss	Voss|Vossevangen	Norway

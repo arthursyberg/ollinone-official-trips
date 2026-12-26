@@ -5,6 +5,7 @@
   import Grip from "./Grip.svelte";
   import type { Planner } from "./planner.svelte.ts";
   import Rows from "./Rows.svelte";
+  import Where from "./Where.svelte";
 
   let { ideas, planner }: { ideas: Stop[]; planner: Planner } = $props();
 </script>
@@ -22,6 +23,7 @@
         <div class="what">
           <h3>{idea.name}</h3>
           {#if idea.time}<p class="quiet">{idea.time}</p>{/if}
+          <Where stop={idea} />
           {#if idea.note}<p class="quiet note">{idea.note}</p>{/if}
         </div>
         {#if planner.allowed}<div class="actions">

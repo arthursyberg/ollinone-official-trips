@@ -1,6 +1,7 @@
 import { api, Refused } from "./api.ts";
 import { daysBetween, today } from "./dates.svelte.ts";
 import type { Look } from "./look.ts";
+import type { Town } from "./town.ts";
 
 /** Something planned or done on a Day. Without a Day it is an Idea. */
 export interface Stop {
@@ -8,6 +9,9 @@ export interface Stop {
   name: string;
   /** As the clocks there show it, such as `09:30`. */
   time: string | null;
+  /** As someone wrote it, or empty. */
+  address: string;
+  town: Town | null;
   note: string;
   skipped: boolean;
 }

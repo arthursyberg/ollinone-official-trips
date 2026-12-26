@@ -1,5 +1,6 @@
 <script lang="ts">
   import { load, me } from "./me.svelte.ts";
+  import About from "./pages/About.svelte";
   import Home from "./pages/Home.svelte";
   import HubSilent from "./pages/HubSilent.svelte";
   import NotFound from "./pages/NotFound.svelte";
@@ -11,6 +12,7 @@
   // Every page that needs a session, each in a parts/Page.svelte. A new one goes here.
   const pages: Record<string, Page> = {
     "/": Home,
+    "/about": About,
     "/trips/:trip": Trip,
     // One of the tabs in pages/trip/tabs.ts.
     "/trips/:trip/:tab": Trip,

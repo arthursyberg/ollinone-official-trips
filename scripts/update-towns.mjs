@@ -6,6 +6,8 @@
 //   node scripts/update-towns.mjs            # downloads about 670 MB
 //   node scripts/update-towns.mjs <folder>   # keeps the downloads there, and uses those it finds
 //
+// If Node runs out of memory: node --max-old-space-size=8000 scripts/update-towns.mjs
+//
 // Needs curl and unzip. A Town that was in the list stays in it, because Stops
 // and Bookings keep only its id.
 import { execFileSync, spawn } from "node:child_process";

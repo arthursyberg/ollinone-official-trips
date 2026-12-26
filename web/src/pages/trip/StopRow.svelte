@@ -6,6 +6,7 @@
   import type { Stop } from "../../trip.svelte.ts";
   import Grip from "./Grip.svelte";
   import type { Planner } from "./planner.svelte.ts";
+  import Where from "./Where.svelte";
 
   let { stop, planner }: { stop: Stop; planner: Planner } = $props();
 
@@ -30,6 +31,7 @@
   <div class="what">
     <h3>{stop.name}</h3>
     {#if stop.skipped}<p class="mark">Skipped</p>{/if}
+    <Where {stop} />
     {#if stop.note}<p class="quiet note">{stop.note}</p>{/if}
   </div>
   {#if planner.allowed}<div class="actions" bind:this={buttons}>

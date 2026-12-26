@@ -39,6 +39,7 @@
     <Menu label={me.username}>
       {#snippet button()}<span aria-hidden="true">{[...me.username][0]?.toUpperCase()}</span>{/snippet}
       <p>Signed in as <strong>{me.username}</strong></p>
+      <a href="/about">About Trips</a>
       <button onclick={() => signOut(false)}>Sign out</button>
       <button onclick={() => signOut(true)}>Sign out in every browser</button>
     </Menu>

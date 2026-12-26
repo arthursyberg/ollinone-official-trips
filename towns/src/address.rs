@@ -19,6 +19,8 @@ use crate::{
 
 /// Less than this, and it is more likely that no name was meant as a town's.
 const ENOUGH: f64 = 2.0;
+/// Less than this isn't worth offering, unless it has the same name as the likeliest.
+const UNLIKELY: f64 = -2.0;
 /// How many others a guess comes with.
 const OTHERS: usize = 6;
 /// How many towns a search finds.
@@ -146,6 +148,10 @@ pub fn guess(address: &str, near: &[Point]) -> Guess {
         }
     }
     let mut likely = by_weight(weights);
+    let name = |number: u32| LIST.name(&LIST.town(number));
+    if let Some(likeliest) = likely.first().map(|(_, number)| name(*number)) {
+        likely.retain(|(weight, number)| *weight > UNLIKELY || name(*number) == likeliest);
+    }
     let sure = likely.first().is_some_and(|(weight, _)| *weight >= ENOUGH);
     if let Some(city) = city_around(&likely) {
         let city = likely.remove(city);
@@ -293,6 +299,10 @@ impl Address {
         }
         if town.part {
             weight -= 1.5;
+        }
+        if name.len() < 4 && self.areas.iter().any(|(area, _)| area.touches(found)) {
+            // `ME` is Maine, and not a village in Vietnam.
+            weight -= 6.0;
         }
         if name.chars().count() < 4 && name.is_ascii() {
             weight -= if other || name.len() < 3 { 3.0 } else { 0.7 };
