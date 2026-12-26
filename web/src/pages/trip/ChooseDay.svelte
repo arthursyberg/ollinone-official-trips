@@ -1,10 +1,11 @@
 <!-- Asks which Day a Stop or an Idea goes to. -->
 <script lang="ts">
   import { Attempt } from "../../attempt.svelte.ts";
-  import { short, today } from "../../dates.svelte.ts";
+  import { short } from "../../dates.svelte.ts";
   import Dialog from "../../parts/Dialog.svelte";
   import Field from "../../parts/Field.svelte";
   import Problem from "../../parts/Problem.svelte";
+  import { at } from "../../today.ts";
   import type { Stop } from "../../trip.svelte.ts";
   import type { Planner } from "./planner.svelte.ts";
 
@@ -19,7 +20,8 @@
   /** For a Stop the Day after its own, and for an Idea today, as far as there are such Days. */
   function likely(): string {
     const all = planner.open.trip!.days;
-    const next = from ? all[all.findIndex(({ id }) => id === from) + 1] : all.find(({ date }) => date === today.date);
+    const { day: today } = at(planner.open.trip!);
+    const next = from ? all[all.findIndex(({ id }) => id === from) + 1] : all.find(({ number }) => number === today);
     return (next ?? days[0])?.id ?? "";
   }
   let day = $state(likely());

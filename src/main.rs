@@ -18,6 +18,7 @@ mod photo;
 mod plan;
 mod routes;
 mod sessions;
+mod today;
 mod town;
 mod users;
 

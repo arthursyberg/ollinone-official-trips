@@ -34,6 +34,11 @@ impl<'de> Deserialize<'de> for Town {
 }
 
 impl Town {
+    /// In English.
+    pub fn name(self) -> Option<&'static str> {
+        towns::town(self.0 as u32).map(|town| town.name)
+    }
+
     /// The name of its time zone, such as `America/New_York`.
     pub fn zone(self) -> Option<&'static str> {
         towns::town(self.0 as u32).map(|town| town.zone)

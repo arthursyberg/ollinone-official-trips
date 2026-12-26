@@ -24,6 +24,7 @@ use crate::{
     order,
     plan::{self, Plan},
     routes::days::{self, MOST_DAYS},
+    today::{self, Turn, Zone},
 };
 
 const LONGEST_NAME: usize = 80;
@@ -57,17 +58,33 @@ struct Listed {
     trip: Trip,
     /// How many.
     days: i64,
+    #[sqlx(skip)]
+    today: Vec<Turn>,
 }
 
 /// Every Trip this User can see, the last one made first.
-async fn list(State(app): State<Arc<App>>, SignedIn(user): SignedIn) -> Result<Json<Vec<Listed>>, Error> {
-    let trips = sqlx::query_as(
+async fn list(
+    State(app): State<Arc<App>>,
+    SignedIn(user): SignedIn,
+    zone: Zone,
+) -> Result<Json<Vec<Listed>>, Error> {
+    let mut now = plan::at_one_moment(&app.database).await?;
+    let mut trips: Vec<Listed> = sqlx::query_as(
         "SELECT trips.*, role, traveling, (SELECT count(*) FROM days WHERE trip_id = trips.id) AS days
          FROM trips JOIN trip_people ON trip_id = trips.id WHERE user_id = $1 ORDER BY made DESC",
     )
     .bind(&user.id)
-    .fetch_all(&app.database)
+    .fetch_all(&mut *now)
     .await?;
+    for Listed { trip, days, today } in &mut trips {
+        let Some(first) = trip.starts_on else { continue };
+        *today = if today::is_far(first, *days as usize, app.clock.now()) {
+            today::from_afar(first, *days as usize, &zone)
+        } else {
+            let plan = Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?;
+            today::turns(&plan, trip.part.traveling.then_some(&*user.id), &zone)
+        };
+    }
     Ok(Json(trips))
 }
 
@@ -77,12 +94,14 @@ struct Opened {
     trip: Trip,
     #[serde(flatten)]
     plan: Plan,
+    today: Vec<Turn>,
 }
 
 async fn read(
     ToSee(trip): ToSee,
     SignedIn(user): SignedIn,
     State(app): State<Arc<App>>,
+    zone: Zone,
 ) -> Result<Json<Opened>, Error> {
     let mut now = plan::at_one_moment(&app.database).await?;
     let trip: Trip = sqlx::query_as(
@@ -95,7 +114,8 @@ async fn read(
     .await?
     .ok_or(Error::NotFound)?;
     let plan = Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?;
-    Ok(Json(Opened { trip, plan }))
+    let today = today::turns(&plan, trip.part.traveling.then_some(&*user.id), &zone);
+    Ok(Json(Opened { trip, plan, today }))
 }
 
 #[derive(Deserialize)]

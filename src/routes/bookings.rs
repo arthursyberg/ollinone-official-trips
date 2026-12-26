@@ -66,7 +66,7 @@ pub enum Kind {
 
 impl Kind {
     /// Whether it takes someone from one place to another.
-    fn travels(self) -> bool {
+    pub fn travels(self) -> bool {
         matches!(self, Self::Flight | Self::Train)
     }
 

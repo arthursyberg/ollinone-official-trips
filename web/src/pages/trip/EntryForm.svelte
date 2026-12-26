@@ -1,7 +1,6 @@
 <!-- Writes a new note, or changes an entry in the Journal, for its author. -->
 <script lang="ts">
   import { Attempt } from "../../attempt.svelte.ts";
-  import { today } from "../../dates.svelte.ts";
   import { photoAt, type Entry } from "../../journal.ts";
   import AddressAndTown from "../../parts/AddressAndTown.svelte";
   import BothVersions from "../../parts/BothVersions.svelte";
@@ -9,6 +8,7 @@
   import Field from "../../parts/Field.svelte";
   import Problem from "../../parts/Problem.svelte";
   import { Texts } from "../../texts.svelte.ts";
+  import { at } from "../../today.ts";
   import type { Town } from "../../town.ts";
   import type { OpenTrip } from "../../trip.svelte.ts";
   import NotSaved from "./NotSaved.svelte";
@@ -33,7 +33,7 @@
   // svelte-ignore state_referenced_locally
   const before = entry
     ? { day: entry.day, stop: entry.stop ?? "", town: entry.town }
-    : { day: (trip.days.find(({ date }) => date === today.date) ?? trip.days[0]!).id, stop: "", town: null };
+    : { day: (trip.days.find(({ number }) => number === at(trip).day) ?? trip.days[0]!).id, stop: "", town: null };
   let day = $state(before.day);
   let stop = $state(before.stop);
   let town = $state.raw<Town | null | undefined>(before.town);
