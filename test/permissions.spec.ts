@@ -69,6 +69,7 @@ const routes: Record<string, Row> = {
   "POST /api/trips": signedIn(201, { name: "Bath" }),
   "GET /api/trips/{trip}": toSee(200),
   "GET /api/trips/{trip}/events": toSee(200),
+  "PATCH /api/trips/{trip}": toChange(204, { name: { was: "Maine", now: "Japan" } }),
   "DELETE /api/trips/{trip}": toShare(204),
   "GET /api/recently-deleted": signedIn(200),
   "POST /api/recently-deleted/{trip}/restore": toBringBack(204),
@@ -83,6 +84,7 @@ const routes: Record<string, Row> = {
   "PUT /api/trips/{trip}/travelers/{user}": toChange(204, { traveling: true }),
   "POST /api/trips/{trip}/stops": toChange(201, { day: null, name: "Lunch" }),
   "PATCH /api/trips/{trip}/stops/{stop}": toChange(204, { name: { was: "Lighthouse", now: "Lunch" } }),
+  "DELETE /api/trips/{trip}/stops/{stop}": toChange(204),
   "PUT /api/trips/{trip}/stops/{stop}/place": toChange(204, { day: null, before: null }),
 };
 

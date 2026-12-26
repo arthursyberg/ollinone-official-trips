@@ -53,6 +53,7 @@
         <button onclick={() => planner.skip(stop, !stop.skipped)}>
           {stop.skipped ? "Mark as not skipped" : "Mark as skipped"}
         </button>
+        <button onclick={() => (planner.deleting = stop)}>Delete this stop</button>
       </Menu>
     </div>{/if}
 </div>

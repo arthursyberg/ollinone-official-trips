@@ -13,7 +13,6 @@
     today: "M4 6h16M4 12h10M4 18h13",
     map: "m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
     postcard: "M3 5h18v14H3zM12 9v6M16 8h2v3h-2z",
-    pen: "m4 20 1-5L16 4l4 4L9 19z",
   };
 </script>
 

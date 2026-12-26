@@ -19,7 +19,7 @@ use crate::{
     app::App,
     error::Error,
     guard::SignedIn,
-    input::{self, Body},
+    input::{self, Body, Rewrite},
     look::{Background, Colors, Look},
     routes::{days::MOST_DAYS, stops::Stop},
 };
@@ -29,7 +29,7 @@ const LONGEST_NAME: usize = 80;
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/trips", get(list).post(make))
-        .route("/api/trips/{trip}", get(read))
+        .route("/api/trips/{trip}", get(read).patch(rename))
         .route("/api/trips/{trip}/start", put(start))
         .route("/api/trips/{trip}/look", patch(wear))
 }
@@ -175,6 +175,31 @@ async fn make(
         .await?;
     changes.commit().await?;
     Ok((StatusCode::CREATED, Json(json!({ "id": trip }))))
+}
+
+#[derive(Deserialize)]
+struct Renamed {
+    name: Rewrite,
+}
+
+async fn rename(
+    ToChange(trip): ToChange,
+    State(app): State<Arc<App>>,
+    Body(Renamed { name }): Body<Renamed>,
+) -> Result<StatusCode, Error> {
+    let mut changes = app.database.begin().await?;
+    let now: String = sqlx::query_scalar("SELECT name FROM trips WHERE id = $1 FOR UPDATE")
+        .bind(trip)
+        .fetch_optional(&mut *changes)
+        .await?
+        .ok_or(Error::NotFound)?;
+    sqlx::query("UPDATE trips SET name = $2 WHERE id = $1")
+        .bind(trip)
+        .bind(name.over(&now, |text| input::line(text, LONGEST_NAME))?)
+        .execute(&mut *changes)
+        .await?;
+    changes.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]

@@ -48,6 +48,36 @@ test("a name says something, on one line that isn't too long", async ({ signIn }
   await make(ana, { name: "é".repeat(80) });
 });
 
+test("a Trip is renamed, and a name that someone else changed meanwhile is not overwritten", async ({ signIn }) => {
+  const ana = await signIn("ana");
+  const [trip, other] = [await make(ana, { name: "Main", days: 2 }), await make(ana, { name: "Main" })];
+  const before = await look(ana, trip);
+  const rename = async (was: string, now: string) => {
+    const response = await ana.api.patch(trip, { data: { name: { was, now } } });
+    return response.status() === 204 ? 204 : [response.status(), (await response.json()).error];
+  };
+  expect(await rename("Main", " Maine ")).toBe(204);
+  // The same once more is one save whose answer got lost.
+  expect(await rename("Main", "Maine")).toBe(204);
+  expect(await rename("Main", "Spain")).toEqual([409, "text_changed"]);
+  for (const name of ["", "   ", "Maine\nand more", "x".repeat(81)]) {
+    expect(await rename("Maine", name), JSON.stringify(name)).toEqual([400, "invalid"]);
+  }
+  for (const data of [{}, { name: "Spain" }]) expect((await ana.api.patch(trip, { data })).status()).toBe(400);
+  expect(await look(ana, trip)).toEqual({ ...before, name: "Maine" });
+  expect((await list(ana)).map(({ name }) => name).sort()).toEqual(["Main", "Maine"]);
+  expect((await look(ana, other)).name).toBe("Main");
+});
+
+test("of two names saved at the same time, one is refused", async ({ signIn }) => {
+  const ana = await signIn("ana");
+  const trip = await make(ana);
+  const answers = await Promise.all(
+    ["A", "B", "C", "D"].map((now) => ana.api.patch(trip, { data: { name: { was: "Maine", now } } })),
+  );
+  expect(answers.map((answer) => answer.status()).sort()).toEqual([204, 409, 409, 409]);
+});
+
 test("only its Owner can see a Trip, and to anyone else it doesn't exist", async ({ signIn }) => {
   const [ana, ben] = [await signIn("ana"), await signIn("ben")];
   const trip = await make(ana);

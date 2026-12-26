@@ -10,6 +10,7 @@
   import ChangeLook from "./trip/ChangeLook.svelte";
   import People from "./trip/People.svelte";
   import DeleteTrip from "./trip/DeleteTrip.svelte";
+  import RenameTrip from "./trip/RenameTrip.svelte";
   import { tabs } from "./trip/tabs.ts";
 
   let { params }: { params: Params } = $props();
@@ -25,6 +26,7 @@
   );
 
   let choosingLook = $state(false);
+  let renaming = $state(false);
   let showingPeople = $state(false);
   let deleting = $state(false);
 </script>
@@ -38,6 +40,7 @@
     {#snippet actions()}
       {#if mayChange(trip)}
         <button onclick={() => (showingPeople = true)}>{trip.role === "owner" ? "Share" : "Who’s going"}</button>
+        <button onclick={() => (renaming = true)}>Rename</button>
         <button onclick={() => (choosingLook = true)}>Change the look</button>
       {/if}
       {#if trip.role === "owner"}<button onclick={() => (deleting = true)}>Delete</button>{/if}
@@ -54,6 +57,7 @@
     {#if choosingLook}<ChangeLook {trip} {open} bind:shown={choosingLook} />{/if}
     {#if showingPeople}<People {trip} {open} bind:shown={showingPeople} />{/if}
   {/if}
+  {#if renaming && (mayChange(trip) || typed.any)}<RenameTrip {trip} {open} bind:shown={renaming} />{/if}
   {#if deleting}<DeleteTrip {trip} bind:shown={deleting} />{/if}
 {:else}
   <Page title="Trip">

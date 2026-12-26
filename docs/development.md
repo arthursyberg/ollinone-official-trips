@@ -39,7 +39,7 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 2. In the form, keep the texts in `new Texts(was, latest)` from `web/src/texts.svelte.ts`, bind the fields to `texts.now.note`, and save in `texts.save((rewrites) => open.write("PATCH", path, rewrites))`. If it gives `false`, the form stays open.
 3. Show `<BothVersions {texts} labels={{ note: "Note" }} />` in place of the fields while there are `texts.clashes`.
 
-**A form with something typed in it.** Say so with `<Dialog typed={texts.typed}>`. The page then keeps the form when the session ends, the role changes or the Trip goes. Save with `open.write`, which throws whatever the reason, and show `<NotSaved {saving} {open} />` from `web/src/pages/trip/`. Keep the form in the page with `{#if writing && (planner.allowed || typed.any)}`, as `Plan.svelte` does. `StopForm.svelte` has all of this.
+**A form with something typed in it.** Say so with `<Dialog typed={texts.typed}>`. The page then keeps the form when the session ends, the role changes or the Trip goes. Save with `open.write`, which throws whatever the reason, and show `<NotSaved {saving} {open} />` from `web/src/pages/trip/`. Keep the form in the page with `{#if writing && (planner.allowed || typed.any)}`, as `Plan.svelte` does. If someone else can delete what the form is about, say so in it and offer to add what is typed as a new one. `StopForm.svelte` has all of this.
 
 **Something on a Day.** Everything on a Day is in one order, which only `src/order.rs` sets: it moves one thing at a time, and keeps what has a time in order of time. In `web/src/pages/trip/`, `planner.svelte.ts` moves things for the page, and `Rows.svelte` draws the order of a Day and of the Ideas.
 

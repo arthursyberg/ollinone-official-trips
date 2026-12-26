@@ -8,6 +8,7 @@
   import DayList from "./DayList.svelte";
   import ChooseDay from "./ChooseDay.svelte";
   import DayPlan from "./DayPlan.svelte";
+  import DeleteStop from "./DeleteStop.svelte";
   import Ideas from "./Ideas.svelte";
   import { Planner } from "./planner.svelte.ts";
   import StopForm from "./StopForm.svelte";
@@ -77,6 +78,7 @@
   {/if}
 {/if}
 {#if planner.choosing && planner.allowed}<ChooseDay {planner} stop={planner.choosing} />{/if}
+{#if planner.deleting && planner.allowed}<DeleteStop {planner} stop={planner.deleting} />{/if}
 
 <style>
   /* In sight wherever the page is scrolled to. */
