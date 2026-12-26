@@ -148,17 +148,14 @@ test("what makes no sense as an address or Town is refused", async ({ signIn }) 
   expect(await trip.ideas()).toEqual([]);
 });
 
-test("the Town is found in real addresses from all over the world", async ({ signIn }, info) => {
-  const lines = readFileSync(new URL("addresses.tsv", import.meta.url), "utf8")
+/** The addresses in a table, how many get the right Town, and what is wrong with the others. */
+async function findTowns(person: Person, file: string) {
+  const table = readFileSync(new URL(file, import.meta.url), "utf8")
     .trimEnd()
-    .split("\n");
-  const table = lines
+    .split("\n")
     .filter((line) => !line.startsWith("#"))
-    .map((line) => line.split("\t") as [string, string, string]);
-  expect(table.length).toBeGreaterThanOrEqual(100);
-  expect(new Set(table.map(([, , country]) => country)).size).toBeGreaterThanOrEqual(30);
-
-  const trip = await newTrip(await signIn("ana"));
+    .map((line) => line.split("\t") as [address: string, names: string, country: string, last?: string]);
+  const trip = await newTrip(person);
   const wrong: string[] = [];
   let offered = 0;
   for (const [address, names, country] of table) {
@@ -171,8 +168,24 @@ test("the Town is found in real addresses from all over the world", async ({ sig
   }
   const right = table.length - wrong.length;
   const share = `${right} of ${table.length} (${((right / table.length) * 100).toFixed(1)} %), and ${offered} more offered`;
+  return { table, right, share, wrong: wrong.join("\n") };
+}
+
+test("the Town is found in real addresses from all over the world", async ({ signIn }, info) => {
+  const { table, right, share, wrong } = await findTowns(await signIn("ana"), "addresses.tsv");
+  expect(table.length).toBeGreaterThanOrEqual(120);
+  expect(new Set(table.map(([, , country]) => country)).size).toBeGreaterThanOrEqual(30);
+  for (const [address, , , source] of table) expect(source, address).toMatch(/^https?:\/\/\S+$/);
+
   info.annotations.push({ type: "found right", description: share });
-  console.log(`Towns found right: ${share}`);
-  // When it gets better, raise this. Never lower it.
-  expect(right, wrong.join("\n")).toBeGreaterThanOrEqual(246);
+  console.log(`Towns found right in addresses with a source: ${share}`);
+  // The share, so that new addresses can't hide that it fell. When it gets better, raise this. Never lower it.
+  expect(right / table.length, wrong).toBeGreaterThanOrEqual(140 / 153);
+});
+
+test("the Town is still found in the addresses that were never checked", async ({ signIn }) => {
+  const { right, share, wrong } = await findTowns(await signIn("ana"), "addresses-unverified.tsv");
+  console.log(`Towns found right in unverified addresses: ${share}`);
+  // Never lower this.
+  expect(right, wrong).toBeGreaterThanOrEqual(246);
 });
