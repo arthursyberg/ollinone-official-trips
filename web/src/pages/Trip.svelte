@@ -1,9 +1,11 @@
 <!-- One Trip: its name, its buttons, and the tab that is open. -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import Loading from "../parts/Loading.svelte";
   import Page from "../parts/Page.svelte";
   import Problem from "../parts/Problem.svelte";
   import type { Params } from "../router.svelte.ts";
+  import { at } from "../today.ts";
   import { mayChange, OpenTrip } from "../trip.svelte.ts";
   import { typed } from "../typed.svelte.ts";
   import NotFound from "./NotFound.svelte";
@@ -12,7 +14,7 @@
   import People from "./trip/People.svelte";
   import DeleteTrip from "./trip/DeleteTrip.svelte";
   import RenameTrip from "./trip/RenameTrip.svelte";
-  import { tabs } from "./trip/tabs.ts";
+  import { opensOn, tabs } from "./trip/tabs.ts";
 
   let { params }: { params: Params } = $props();
 
@@ -21,10 +23,28 @@
   const open = new OpenTrip(params.trip!);
   $effect(() => open.follow());
   const trip = $derived(open.trip);
-  const tab = $derived(tabs.find(({ path }) => path === (params.tab ?? "")));
+  const now = $derived(trip && at(trip));
+
+  /**
+   * The tab for the Trip's address without one. It is chosen on the way there
+   * and then stays, so that midnight takes nobody off what they are doing.
+   */
+  let opened = $state("");
+  $effect.pre(() => {
+    const [loaded, elsewhere] = [!!trip, params.tab];
+    if (loaded && !elsewhere) opened = untrack(() => opensOn[now!.phase]);
+  });
+  const tab = $derived(tabs.find(({ path }) => path === (params.tab ?? opened)));
   const links = $derived(
-    tabs.map(({ path, label }) => ({ href: `/trips/${params.trip}${path && `/${path}`}`, label })),
+    tabs
+      .filter(({ path }) => path !== "today" || now?.phase === "now" || tab?.path === path)
+      .map(({ path, label, icon }) => ({
+        ...{ href: `/trips/${params.trip}/${path}`, label, icon },
+        current: tab?.path === path,
+      })),
   );
+  /** Today's screen has the Town in giant letters, and only what one needs in the street. */
+  const today = $derived(tab?.path === "today" && now?.phase === "now" ? now : undefined);
 
   const { adding } = open;
   // Photos that aren't in the Journal yet would be lost with the page.
@@ -43,21 +63,30 @@
   }}
 />
 
-{#if !tab || (open.gone && !trip)}
+{#if (params.tab && !tab) || (open.gone && !trip)}
   <NotFound />
 {:else if open.gone && !typed.any}
   <NotFound title="This trip is gone" />
-{:else if trip}
-  <Page title={trip.name} look={trip.look} name={trip.name} tabs={links.length > 1 ? links : undefined}>
-    {#snippet actions()}
-      {#if mayChange(trip)}
-        <button onclick={() => (showingPeople = true)}>{trip.role === "owner" ? "Share" : "Who’s going"}</button>
-        <button onclick={() => (renaming = true)}>Rename</button>
-        <button onclick={() => (choosingLook = true)}>Change the look</button>
-      {/if}
-      <button onclick={() => (printing = true)}>Itinerary PDF</button>
-      {#if trip.role === "owner"}<button onclick={() => (deleting = true)}>Delete</button>{/if}
-    {/snippet}
+{:else if trip && tab}
+  {#snippet actions()}
+    {#if mayChange(trip)}
+      <button onclick={() => (showingPeople = true)}>{trip.role === "owner" ? "Share" : "Who’s going"}</button>
+      <button onclick={() => (renaming = true)}>Rename</button>
+      <button onclick={() => (choosingLook = true)}>Change the look</button>
+    {/if}
+    <button onclick={() => (printing = true)}>Itinerary PDF</button>
+    {#if trip.role === "owner"}<button onclick={() => (deleting = true)}>Delete</button>{/if}
+  {/snippet}
+  <Page
+    title={trip.name}
+    look={trip.look}
+    name={today ? (today.town ?? "Today") : trip.name}
+    above={today?.town ? "Today in" : undefined}
+    low={!!today}
+    tabs={links}
+    tabsOf={trip.name}
+    actions={today ? undefined : actions}
+  >
     {#if open.refused}
       <Problem>That wasn’t saved, because you can only look at this trip now.</Problem>
     {/if}

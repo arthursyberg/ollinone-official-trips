@@ -243,7 +243,8 @@ test("every page of making a Trip fits every screen", async ({ signIn, open }) =
   await button(page, "Plan a trip").click();
   await fitsEveryScreen(page);
 
-  await page.goto(address);
+  // It is happening now, so it would open on today.
+  await page.goto(`${address}/plan`);
   await expect(dayList(page)).toHaveCount(12);
   await fitsEveryScreen(page);
   await button(page, "Move the trip").click();

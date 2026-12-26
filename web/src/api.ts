@@ -14,6 +14,9 @@ const PATIENCE = 20_000;
 
 const json = { "content-type": "application/json" };
 
+/** Where the browser is, for the Days of a Trip that have no Town. It can change on the way. */
+const here = () => ({ "time-zone": Intl.DateTimeFormat().resolvedOptions().timeZone });
+
 /**
  * Asks Trips' server for something under `/api/`, or to change it. When the
  * session is over it leaves the page, unless something is typed on it: then it
@@ -25,7 +28,7 @@ export async function api<Answer>(method: string, path: string, body?: unknown, 
   try {
     response = await fetch(path, {
       method,
-      headers: body === undefined || body instanceof Blob ? {} : json,
+      headers: { ...here(), ...(body === undefined || body instanceof Blob ? {} : json) },
       body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
       signal: method === "GET" ? AbortSignal.timeout(patience) : undefined,
     });

@@ -63,9 +63,11 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **The time.** Ask `app.clock.now()`, and bind it in queries: never `now()` in SQL, or tests can't move it.
 
+**Which Day is today.** `src/today.rs` is the one place that works out whether a Trip is still to come, happening or over, and on which Day it is. It follows the clocks in its Towns: a Day lasts until midnight in the last Town on it, a Day without one is where the Day before was, and on a day with a flight or train the clocks change when that arrives. Only a Trip with no Town so far goes by the browser, whose time zone `api()` sends as `time-zone`. The Trip's `today` has every moment at which the answer changes, and in a page `at(trip)` from `web/src/today.ts` gives the one for now: `{ phase, day, town }`. It changes by itself while the page is open, so whatever is being typed has to survive that. Never compare a Day's date with the browser's.
+
 **A page.** Write it in `web/src/pages/`, in a `<Page title="...">` from `web/src/parts/`, and add it to `pages` in `web/src/App.svelte`. A pattern such as `/trips/:trip` passes `params.trip`. Ask the server through `api()` in `web/src/api.ts`. The content security policy in `src/guard.rs` allows no `style="..."` in markup; use classes, or `style:name={value}`.
 
-**A tab of a Trip.** Write it as a file in `web/src/pages/trip/`, and add it to `tabs.ts` there. It gets the `trip` and `open`, whose `change("POST", "/days", {...})` changes something under the Trip's address and shows the Trip as it is then. Show what changes something only `{#if mayChange(trip)}`, so that a Viewer sees nothing they can't use. Make each change in an `Attempt` from `web/src/attempt.svelte.ts`, which remembers it so that a `<Problem>` can try again.
+**A tab of a Trip.** Write it as a file in `web/src/pages/trip/`, and add it to `tabs.ts` there, which also says which tab a Trip opens on before, during and after. It gets the `trip` and `open`, whose `change("POST", "/days", {...})` changes something under the Trip's address and shows the Trip as it is then. Show what changes something only `{#if mayChange(trip)}`, so that a Viewer sees nothing they can't use. Make each change in an `Attempt` from `web/src/attempt.svelte.ts`, which remembers it so that a `<Problem>` can try again.
 
 **How a page looks.** Every screen is made of the same parts, and `web/src/test/Parts.svelte` shows how to use all of them:
 
@@ -73,6 +75,7 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 |---|---|
 | The bar on top, a Trip's name, buttons and tabs, in its Look | `<Page title look name photos actions tabs>` |
 | A name in giant letters | `<Lettering>` in a heading, as large as its `font-size` |
+| The same with the Town as its name and the tabs at the bottom of a phone, as on Today | `<Page above low tabsOf>` |
 | A Trip or Postcard as a card | `<Greetings>` in `<ul class="greetings">` |
 | One of the 10 backgrounds | `<Background>`, as the first thing in a box with `position: relative` |
 | Forms | `<Field>`, `<Choices>`, `<label class="check">` |

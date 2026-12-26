@@ -46,6 +46,7 @@ unicode-segmentation = "1"
 url = { version = "2", features = ["serde"] }
 uuid = { version = "1.30.0", features = ["serde", "v4"] }
 zune-jpeg = "0.5.19"
+chrono-tz = { version = "0.10.4", default-features = false, features = ["std"] }
 
 [profile.dev]
 debug = "line-tables-only"

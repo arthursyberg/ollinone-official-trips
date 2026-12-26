@@ -1,9 +1,9 @@
 import { AddingPhotos } from "./adding.svelte.ts";
 import { api, Refused } from "./api.ts";
-import { daysBetween, today } from "./dates.svelte.ts";
 import { latest } from "./latest.ts";
 import { follow } from "./live.ts";
 import type { Look } from "./look.ts";
+import type { Turn } from "./today.ts";
 import type { Town } from "./town.ts";
 
 /** Something planned or done on a Day. Without a Day it is an Idea. */
@@ -98,6 +98,8 @@ export interface Trip {
   startsOn: string | null;
   days: Day[];
   ideas: Stop[];
+  /** When which Day is today. Ask `at` in today.ts. */
+  today: Turn[];
   /** What the User who is signed in is to it. */
   role: Role;
   /** Whether that User is a Traveler. */
@@ -119,15 +121,6 @@ export const MOST_DAYS = 366;
 
 /** The most Stops and Ideas a Trip can have. */
 export const MOST_STOPS = 2000;
-
-export type Phase = "now" | "before" | "after";
-
-/** Whether a Trip is over, happening today, or still to come, as one without dates always is. */
-export function phase({ startsOn, days }: ListedTrip): Phase {
-  if (!startsOn) return "before";
-  const day = daysBetween(startsOn, today.date);
-  return day < 0 ? "before" : day < days ? "now" : "after";
-}
 
 /** The Trip whose page is open, for every tab of it. */
 export class OpenTrip {

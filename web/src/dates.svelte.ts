@@ -6,9 +6,16 @@ export function dateOf(moment: Date) {
   return `${moment.getFullYear()}-${two(moment.getMonth() + 1)}-${two(moment.getDate())}`;
 }
 
-/** Today, where the browser is. It follows a page that stays open overnight. */
-export const today = $state({ date: dateOf(new Date()) });
-setInterval(() => (today.date = dateOf(new Date())), 60_000);
+const read = () => ({ minute: Math.floor(Date.now() / 60_000) * 60_000, date: dateOf(new Date()) });
+
+/**
+ * The time, for a page that stays open: the minute, in milliseconds, and the
+ * date where the browser is. Which Day of a Trip is today isn't for this to
+ * say, but for today.ts.
+ */
+export const clock = $state(read());
+// It looks often, as a phone in a pocket stops counting, but changes only with the minute.
+setInterval(() => Object.assign(clock, read()), 1000);
 
 /** How many days `to` is after `from`. */
 export const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
@@ -21,7 +28,7 @@ function write(date: string, ...parts: Intl.DateTimeFormatOptions[]) {
 
 /** The year, if it isn't this one. */
 const otherYear = (date: string): Intl.DateTimeFormatOptions[] =>
-  date.slice(0, 4) === today.date.slice(0, 4) ? [] : [{ year: "numeric" }];
+  date.slice(0, 4) === clock.date.slice(0, 4) ? [] : [{ year: "numeric" }];
 
 /** `Sat 12 Sep` */
 export const short = (date: string) => write(date, { weekday: "short" }, { day: "numeric" }, { month: "short" });

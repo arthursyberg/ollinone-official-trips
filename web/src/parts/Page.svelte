@@ -20,13 +20,31 @@
     look?: Look;
     name?: string;
     photos?: string[];
+    /** Written over the name, such as "Today in". */
+    above?: string;
+    /** For a phone in one hand: the tabs are at the bottom, and the name is plain and takes less room. */
+    low?: boolean;
+    /** What the tabs belong to, if that isn't the name. */
+    tabsOf?: string;
     /** Beside the name, or in the bar on top if there is none. */
     actions?: Snippet;
     tabs?: Link[];
     places?: Link[];
     children: Snippet;
   }
-  let { title, look = outsideTrips, name, photos, actions, tabs, places = everywhere, children }: Props = $props();
+  let {
+    title,
+    look = outsideTrips,
+    name,
+    photos,
+    above,
+    low = false,
+    tabsOf = name,
+    actions,
+    tabs,
+    places = everywhere,
+    children,
+  }: Props = $props();
 
   // On <html>, so that dialogs and the space around the page wear it too.
   $effect.pre(() => {
@@ -43,10 +61,10 @@
     <div class="banner">
       <Background background={look.background} />
       <div class="front">
-        <h1><Lettering {name} {photos} /></h1>
+        <h1><Lettering {name} {photos} {above} plain={low} room={low ? 2.4 : undefined} /></h1>
         {#if actions}<div class="buttons">{@render actions()}</div>{/if}
       </div>
-      {#if tabs}<Tabs label={name} {tabs} />{/if}
+      {#if tabs}<Tabs label={tabsOf!} {tabs} {low} />{/if}
     </div>
   {/if}
   <div class="content">{@render children()}</div>

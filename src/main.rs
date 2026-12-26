@@ -20,6 +20,7 @@ mod plan;
 mod printer;
 mod routes;
 mod sessions;
+mod today;
 mod town;
 mod users;
 

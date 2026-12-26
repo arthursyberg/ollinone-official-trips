@@ -13,6 +13,9 @@
     out: "M7 17 17 7M8 7h9v9",
     file: "M6 3h8l4 4v14H6zM14 3v4h4",
     today: "M4 6h16M4 12h10M4 18h13",
+    plan: "M4 6h16v14H4zM4 11h16M8 3v4M16 3v4",
+    ticket: "M4 7h16v3.5a1.5 1.5 0 0 0 0 3V17H4v-3.5a1.5 1.5 0 0 0 0-3zM14 7v10",
+    pencil: "m4 20 1-5L16 4l4 4L9 19z",
     map: "m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
     postcard: "M3 5h18v14H3zM12 9v6M16 8h2v3h-2z",
   };
