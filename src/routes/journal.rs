@@ -22,6 +22,7 @@ use crate::{
     access::{Role, ToChange, ToSee, id_in_path, role},
     app::App,
     error::Error,
+    files,
     guard::SignedIn,
     input::{self, Body, Rewrite, given},
     routes::days,
@@ -48,6 +49,17 @@ impl FromRequestParts<Arc<App>> for EntryId {
 
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
         id_in_path(parts, app, "entry").await.map(Self)
+    }
+}
+
+/// The `{photo}` in the route's address, which is the id of its entry.
+pub struct PhotoId(pub Uuid);
+
+impl FromRequestParts<Arc<App>> for PhotoId {
+    type Rejection = Error;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
+        id_in_path(parts, app, "photo").await.map(Self)
     }
 }
 
@@ -146,10 +158,10 @@ pub struct NewEntry<'a> {
     pub photo: Option<Photo>,
 }
 
-/// Saves an entry on a Trip. Says whether it did: not if the same author added
-/// one with this id already, as when a page tries again because the answer
-/// was lost.
-pub async fn save(app: &App, trip: Uuid, new: NewEntry<'_>) -> Result<bool, Error> {
+/// Puts an entry on a Trip, and gives the changes to commit. There are none if
+/// the same author added one with this id already, as when a page tries again
+/// because the answer was lost.
+pub async fn insert(app: &App, trip: Uuid, new: NewEntry<'_>) -> Result<Option<Transaction<'static, Postgres>>, Error> {
     let mut changes = app.database.begin().await?;
     let days = days::lock(&mut changes, trip).await?;
     let place = new.place.now(&mut changes, trip, &days).await?;
@@ -186,10 +198,9 @@ pub async fn save(app: &App, trip: Uuid, new: NewEntry<'_>) -> Result<bool, Erro
                 .bind(new.author)
                 .fetch_one(&mut *changes)
                 .await?;
-        return if theirs { Ok(false) } else { Err(Error::Invalid) };
+        return if theirs { Ok(None) } else { Err(Error::Invalid) };
     }
-    changes.commit().await?;
-    Ok(true)
+    Ok(Some(changes))
 }
 
 /// What a note says, or a photo shows. Only a photo may go without words.
@@ -223,7 +234,9 @@ async fn add(
         town: None,
         photo: None,
     };
-    save(&app, trip, note).await?;
+    if let Some(changes) = insert(&app, trip, note).await? {
+        changes.commit().await?;
+    }
     Ok((StatusCode::CREATED, Json(json!({ "id": id }))))
 }
 
@@ -283,7 +296,7 @@ async fn change(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Removes an entry for good.
+/// Removes an entry for good, with its photo.
 async fn remove(
     ToChange(trip): ToChange,
     EntryId(entry): EntryId,
@@ -292,8 +305,8 @@ async fn remove(
 ) -> Result<StatusCode, Error> {
     let is_owner = role(&app.database, &user, trip).await? == Some(Role::Owner);
     let mut changes = app.database.begin().await?;
-    let author: Option<String> =
-        sqlx::query_scalar("SELECT author_id FROM entries WHERE id = $1 AND trip_id = $2 FOR UPDATE")
+    let (author, photo): (Option<String>, Option<Uuid>) =
+        sqlx::query_as("SELECT author_id, photo FROM entries WHERE id = $1 AND trip_id = $2 FOR UPDATE")
             .bind(entry)
             .bind(trip)
             .fetch_optional(&mut *changes)
@@ -307,5 +320,8 @@ async fn remove(
         .execute(&mut *changes)
         .await?;
     changes.commit().await?;
+    if let Some(photo) = photo {
+        files::erase(&app, trip, photo).await;
+    }
     Ok(StatusCode::NO_CONTENT)
 }

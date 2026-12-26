@@ -91,3 +91,32 @@ export class Maine {
 
   remove = async (person: Person, entry: string) => (await person.api.delete(`${this.at}/journal/${entry}`)).status();
 }
+
+/** What a JPEG file is made of: its pixels, the names of its parts, and how much follows its end. */
+export function partsOf(jpeg: Buffer) {
+  const parts: number[] = [];
+  let [width, height] = [0, 0];
+  expect(jpeg.readUInt16BE(0)).toBe(0xffd8);
+  for (let at = 2; ; ) {
+    const [mark, part] = [jpeg[at]!, jpeg[at + 1]!];
+    if (mark !== 0xff) throw new Error(`no part of a JPEG at ${at}`);
+    parts.push(part);
+    if (part === 0xd9) return { width, height, parts, after: jpeg.length - at - 2 };
+    if (part >= 0xc0 && part <= 0xc2) [height, width] = [jpeg.readUInt16BE(at + 5), jpeg.readUInt16BE(at + 7)];
+    at += 2 + jpeg.readUInt16BE(at + 2);
+    // The pixels follow the start of a scan, up to a mark that isn't one of theirs.
+    if (part === 0xda) while (jpeg[at] !== 0xff || jpeg[at + 1] === 0 || (jpeg[at + 1]! & 0xf8) === 0xd0) at++;
+  }
+}
+
+/** Checks that a photo holds its pixels and nothing else. */
+export function expectNoMetadata(jpeg: Buffer) {
+  const { parts, after } = partsOf(jpeg);
+  // JFIF, which only says that it is a JPEG; tables; the size; the pixels; the end.
+  const harmless = [0xe0, 0xdb, 0xc0, 0xc4, 0xda, 0xd9];
+  expect(parts.filter((part) => !harmless.includes(part))).toEqual([]);
+  expect(parts.filter((part) => part === 0xe0)).toHaveLength(1);
+  expect(after).toBe(0);
+  for (const secret of ["SECRET", "Exif", "exif", "GPS", "adobe", "Photoshop", "ICC_PROFILE", "2026"])
+    expect(jpeg.includes(secret), secret).toBe(false);
+}

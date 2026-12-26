@@ -12,9 +12,11 @@ use tower_http::compression::CompressionLayer;
 use crate::{
     clock::Clock,
     config::Config,
+    files::BeingWritten,
     guard,
     hub::Hub,
     live::{self, Live},
+    photo::Darkroom,
     routes,
     sessions::Sessions,
 };
@@ -24,6 +26,8 @@ pub struct App {
     pub config: Config,
     pub clock: Arc<Clock>,
     pub database: PgPool,
+    pub darkroom: Darkroom,
+    pub being_written: BeingWritten,
     pub hub: Arc<Hub>,
     pub live: Arc<Live>,
     pub sessions: Arc<Sessions>,
@@ -44,6 +48,8 @@ impl App {
             config,
             clock,
             database,
+            darkroom: Darkroom::default(),
+            being_written: BeingWritten::default(),
             hub,
             live,
             started: AtomicBool::new(false),
@@ -74,6 +80,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(routes::journal::routes())
         .merge(routes::pages::routes())
         .merge(routes::people::routes())
+        .merge(routes::photos::routes())
         .merge(routes::stops::routes())
         .merge(routes::towns::routes())
         .merge(routes::trips::routes())

@@ -1,5 +1,5 @@
-//! `/test/files` stands in for uploads: `POST /test/files/{trip}` keeps a file
-//! for a Trip, and `GET` counts all there are. Only test builds have it.
+//! `/test/files` stands in for what goes wrong with uploads: `POST /test/files/{trip}` leaves a file
+//! for a Trip that nothing knows of, as a crash can, and `GET` counts all there are. Only test builds have it.
 
 use std::{fs, io::ErrorKind, path::Path, sync::Arc};
 
@@ -21,7 +21,7 @@ pub fn routes() -> Router<Arc<App>> {
 async fn add(State(app): State<Arc<App>>, extract::Path(trip): extract::Path<Uuid>) -> Result<(), Error> {
     let folder = files::folder(&app, trip);
     fs::create_dir_all(&folder)?;
-    Ok(fs::write(folder.join("ticket.pdf"), "a file")?)
+    Ok(fs::write(folder.join(format!("{}.pdf", Uuid::new_v4())), "a file")?)
 }
 
 async fn count(State(app): State<Arc<App>>) -> Result<String, Error> {

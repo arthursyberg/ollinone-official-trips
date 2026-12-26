@@ -48,9 +48,12 @@ pub async fn guess(database: &PgPool, trip: Uuid, address: &str) -> Result<towns
 
 /// The ids of the Towns a Trip goes to.
 pub async fn of(database: &PgPool, trip: Uuid) -> Result<Vec<u32>, Error> {
-    let towns: Vec<i32> = sqlx::query_scalar("SELECT DISTINCT town FROM stops WHERE trip_id = $1 AND town IS NOT NULL")
-        .bind(trip)
-        .fetch_all(database)
-        .await?;
+    let towns: Vec<i32> = sqlx::query_scalar(
+        "SELECT town FROM stops WHERE trip_id = $1 AND town IS NOT NULL
+         UNION SELECT town FROM entries WHERE trip_id = $1 AND town IS NOT NULL",
+    )
+    .bind(trip)
+    .fetch_all(database)
+    .await?;
     Ok(towns.into_iter().map(|town| town as u32).collect())
 }

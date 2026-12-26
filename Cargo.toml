@@ -23,7 +23,7 @@ ed25519-dalek = "3.0.0"
 futures-util = "0.3.34"
 getrandom = "0.4.4"
 image = { version = "0.25.10", default-features = false }
-jpeg-encoder = "0.7"
+jpeg-encoder = { version = "0.7", features = ["simd"] }
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "form"] }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -49,6 +49,16 @@ debug = false
 
 # It searches 238,000 towns, and makes the list for that when it is built.
 [profile.dev.package.towns]
+opt-level = 3
+
+# They take every pixel of a photo in hand.
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.jpeg-encoder]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
 opt-level = 3
 
 [profile.dev.build-override]
