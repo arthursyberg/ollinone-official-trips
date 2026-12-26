@@ -34,9 +34,10 @@
   let time = $state(timeBefore);
   // svelte-ignore state_referenced_locally
   let town = $state.raw<Town | null | undefined>(stop?.town ?? null);
-  /** Its id. */
   // svelte-ignore state_referenced_locally
-  let townBefore = $state(stop?.town?.id);
+  let picked = $state(stop?.townPicked ?? false);
+  // svelte-ignore state_referenced_locally
+  let townBefore = $state(pickedTown());
 
   /** What the server gets of a new one. */
   type NewStop = ReturnType<typeof textsOf> & { day: string | null; time: string | null; town?: number | null };
@@ -63,31 +64,33 @@
     return number ? `Add a stop to Day ${number}` : "Add an idea";
   });
 
-  /** Left out while the Town in the address isn't known yet, so that the server works it out. */
-  const place = () => (town === undefined ? undefined : (town?.id ?? null));
+  /** The id of the Town that someone picked, or `null` for none. The server works out any other. */
+  function pickedTown() {
+    return picked ? (town?.id ?? null) : undefined;
+  }
 
   const saving = new Attempt();
   const save = () =>
     saving.make(async () => {
       // Whoever keeps someone else's address keeps the Town that came with it.
       if (draft.current && texts.clashes.some(({ name, keep }) => name === "address" && keep === "theirs")) {
-        town = draft.current.town;
-        townBefore = town?.id;
+        [town, picked] = [draft.current.town, draft.current.townPicked];
+        townBefore = pickedTown();
       }
       const saved = await texts.save(async (rewrites) => {
         if (draft.isNew) {
-          const now: NewStop = { day: removed ? null : home, time: time || null, ...texts.now, town: place() };
+          const now: NewStop = { day: removed ? null : home, time: time || null, ...texts.now, town: pickedTown() };
           const as = await draft.add(now, (what, key) => open.write("POST", "/stops", what, key));
           if (!as) return;
           // It was there since an earlier try, so what was written after that is a change.
           texts.startFrom(as);
-          [timeBefore, townBefore, rewrites] = [as.time ?? "", as.town ?? undefined, texts.rewrites];
+          [timeBefore, townBefore, rewrites] = [as.time ?? "", as.town, texts.rewrites];
         }
         // Only what was changed here, so that someone else's change to the rest stays.
         const changed = {
           ...rewrites,
           ...(time !== timeBefore && { time: time || null }),
-          ...((rewrites.address || town?.id !== townBefore) && { town: place() }),
+          ...(pickedTown() !== townBefore && { town: pickedTown() }),
         };
         if (Object.keys(changed).length) await draft.change((id) => open.write("PATCH", `/stops/${id}`, changed));
       });
@@ -99,7 +102,7 @@
   {title}
   bind:open={() => true, () => (planner.writing = undefined)}
   onsubmit={save}
-  typed={texts.typed || time !== timeBefore || town?.id !== townBefore}
+  typed={texts.typed || time !== timeBefore || pickedTown() !== townBefore}
   busy={saving.busy}
 >
   {#if saving.failed === "invalid"}
@@ -121,7 +124,7 @@
   {:else}
     <Field label="Name" bind:value={texts.now.name} required maxlength={120} autocomplete="off" />
     <Field label="Time" type="time" bind:value={time} hint="Leave it empty if any time will do." />
-    <AddressAndTown trip={open.trip!.id} bind:address={texts.now.address} bind:town />
+    <AddressAndTown trip={open.trip!.id} bind:address={texts.now.address} bind:town bind:picked />
     <Field label="Note" rows={3} maxlength={5000} bind:value={texts.now.note} />
   {/if}
   {#snippet actions()}

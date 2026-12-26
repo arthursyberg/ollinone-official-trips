@@ -5,7 +5,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::{error::Error, input};
+use crate::{
+    error::Error,
+    input::{self, Rewrite},
+};
 
 const LONGEST_ADDRESS: usize = 300;
 
@@ -73,6 +76,58 @@ pub async fn guess(database: &PgPool, trip: Uuid, address: &str) -> Result<towns
         return Ok(towns::Guess::default());
     }
     Ok(towns::in_address(address, &of(database, trip).await?))
+}
+
+/// The Town that a new Stop or Booking is in, and whether someone picked it.
+/// `picked` is what they say, if they say anything, which can be that it is in
+/// none. Otherwise it is the one in the address.
+pub async fn of_new(
+    database: &PgPool,
+    trip: Uuid,
+    picked: Option<Option<Town>>,
+    address: &str,
+) -> Result<(Option<Town>, bool), Error> {
+    match picked {
+        Some(picked) => Ok((picked, true)),
+        None => Ok((guess(database, trip, address).await?.town.map(Town::from), false)),
+    }
+}
+
+/// What a change says about the Town of a Stop or Booking.
+pub enum Change {
+    Picked(Option<Town>),
+    /// The address changed, and this Town is in it.
+    Guessed(Option<Town>),
+    Nothing,
+}
+
+impl Change {
+    /// `picked` is as for a new one.
+    pub async fn read(
+        database: &PgPool,
+        trip: Uuid,
+        picked: Option<Option<Town>>,
+        address: Option<&Rewrite>,
+    ) -> Result<Self, Error> {
+        match (picked, address) {
+            (Some(picked), _) => Ok(Self::Picked(picked)),
+            (None, Some(new)) => {
+                let guess = guess(database, trip, &self::address(new.now())?).await?;
+                Ok(Self::Guessed(guess.town.map(Town::from)))
+            }
+            (None, None) => Ok(Self::Nothing),
+        }
+    }
+
+    /// What it makes of the Town that is stored. One that someone picked stays
+    /// whatever the address says, as they know better.
+    pub fn over(self, (town, picked): (Option<Town>, bool)) -> (Option<Town>, bool) {
+        match self {
+            Self::Picked(new) => (new, true),
+            Self::Guessed(new) if !picked => (new, false),
+            _ => (town, picked),
+        }
+    }
 }
 
 /// The ids of the Towns a Trip goes to.

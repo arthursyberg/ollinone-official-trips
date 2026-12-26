@@ -139,6 +139,38 @@ test("changing an address works out its Town again, unless one is picked", async
   expect(await change({})).toEqual(["", "Bath"]);
 });
 
+test("a Town that someone picked stays when the address changes, also on a Booking", async ({ signIn }) => {
+  const ana = await signIn("ana");
+  const trip = await newTrip(ana);
+  const [bangor] = await trip.search("Bangor, Maine");
+  const [here, next] = ["45 Main St, Stonington, ME 04681", "47 Main St, Stonington, ME 04681"];
+  const change = async (path: string, data: unknown) =>
+    expect((await ana.api.patch(trip.at + path, { data })).status()).toBe(204);
+  const booking = async () => (await (await ana.api.get(trip.at)).json()).bookings[0];
+
+  const picked = await trip.add({ address: here, town: bangor!.id });
+  const none = await trip.add({ address: here, town: null });
+  const guessed = await trip.add({ address: here });
+  for (const stop of [picked, none, guessed]) await change(`/stops/${stop}`, { address: { was: here, now: next } });
+  expect(await trip.ideas()).toMatchObject([
+    { address: next, town: { name: "Bangor" }, townPicked: true },
+    { address: next, town: null, townPicked: true },
+    { address: next, town: { name: "Stonington" }, townPicked: false },
+  ]);
+
+  const drive = { kind: "car", name: "Red car", startsOn: "2026-09-12", address: here, endAddress: here };
+  const { id } = await (await trip.post("/bookings", { ...drive, endTown: bangor!.id })).json();
+  await change(`/bookings/${id}`, {
+    address: { was: here, now: "Place d'Armes, 78000 Versailles" },
+    endAddress: { was: here, now: next },
+  });
+  expect(await booking()).toMatchObject({ town: { name: "Versailles" }, townPicked: false });
+  expect(await booking()).toMatchObject({ endTown: { name: "Bangor" }, endTownPicked: true });
+  // Without an end somewhere else, there is no Town that was picked for it.
+  await change(`/bookings/${id}`, { kind: "ticket" });
+  expect(await booking()).toMatchObject({ endTown: null, endTownPicked: false });
+});
+
 test("what makes no sense as an address or Town is refused", async ({ signIn }) => {
   const trip = await newTrip(await signIn("ana"));
   for (const wrong of [{ town: 1 }, { town: -1 }, { town: "Bath" }, { address: "x".repeat(301) }, { address: null }])

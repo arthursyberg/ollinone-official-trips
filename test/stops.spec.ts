@@ -10,7 +10,7 @@ interface Stop {
   skipped: boolean;
 }
 /** What a Stop without an address or Town has. */
-const nowhere = { address: "", town: null };
+const nowhere = { address: "", town: null, townPicked: false };
 interface Trip {
   days: { id: string; items: Stop[] }[];
   ideas: Stop[];

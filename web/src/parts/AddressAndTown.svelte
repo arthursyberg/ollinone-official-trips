@@ -16,14 +16,16 @@
     trip: string;
     /** Leave it out to ask for the Town only. */
     address?: string;
-    /** `undefined` until the server has worked it out. Then leave it out when saving, and the server does it. */
+    /** `undefined` until the server has worked it out. */
     town: Town | null | undefined;
+    /**
+     * Someone picked the Town, so an address no longer changes it. Send only such
+     * a Town with an address, as the server works out any other.
+     */
+    picked?: boolean;
   }
-  let { trip, address = $bindable(), town = $bindable() }: Props = $props();
+  let { trip, address = $bindable(), town = $bindable(), picked = $bindable(false) }: Props = $props();
 
-  /** Someone picked the Town, so an address no longer changes it. So does one that was there without an address. */
-  // svelte-ignore state_referenced_locally (only how it was when the form opened counts)
-  let picked = $state(!!town && !address);
   let others = $state<Town[]>([]);
 
   let picking = $state(false);

@@ -61,6 +61,50 @@ test("a pasted address shows its Town, which is corrected with touch alone", asy
   await expect(row(page, "Inn on the Harbor")).not.toContainText("Bath");
 });
 
+test("a corrected Town stays when the address is edited later", async ({ signIn, open }) => {
+  const ana = await signIn("ana");
+  const address = await make(ana, { name: "Inn", address: INN });
+  const page = await open(ana, address);
+  const form = page.getByRole("dialog");
+  const town = form.getByRole("status").filter({ hasText: "Town:" });
+  const edit = async (name: string) => {
+    await button(page, `More for ${name}`).click();
+    await button(page, "Edit").click();
+  };
+  const correct = async () => {
+    await button(form, "Change").click();
+    await form.getByLabel("Find a town").fill("Bangor, Maine");
+    await button(form.getByRole("list", { name: "Towns" }), /^Bangor/).click();
+    await button(form, "Save").click();
+    await expect(form).toBeHidden();
+  };
+  const move = async () => {
+    await expect(town).toHaveText("Town: Bangor, Maine, United States");
+    const guessing = page.waitForResponse("**/towns/guess");
+    await form.getByLabel("Address").fill(INN.replace("45", "47"));
+    await guessing;
+    await expect(town).toHaveText("Town: Bangor, Maine, United States");
+    await button(form, "Save").click();
+    await expect(form).toBeHidden();
+  };
+  await edit("Inn");
+  await correct();
+  await edit("Inn");
+  await move();
+  await expect(row(page, "Inn")).toContainText("Bangor");
+
+  const table = { kind: "restaurant", name: "Lobster dinner", startsOn: "2026-09-12", address: INN };
+  expect((await ana.api.post(`/api${address}/bookings`, { data: table })).status()).toBe(201);
+  await page.getByRole("link", { name: "Bookings" }).click();
+  await edit("Lobster dinner");
+  await correct();
+  await edit("Lobster dinner");
+  await move();
+  const { ideas, bookings } = await (await ana.api.get(`/api${address}`)).json();
+  for (const one of [...ideas, ...bookings])
+    expect(one).toMatchObject({ address: INN.replace("45", "47"), town: { name: "Bangor" } });
+});
+
 test("a Town is picked without an address, with the keyboard alone", async ({ signIn, open }) => {
   const ana = await signIn("ana");
   const page = await open(ana, await make(ana));

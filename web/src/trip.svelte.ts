@@ -16,6 +16,8 @@ export interface Stop {
   /** As someone wrote it, or empty. */
   address: string;
   town: Town | null;
+  /** Someone picked it, or that there is none, so the address doesn't change it. */
+  townPicked: boolean;
   note: string;
   skipped: boolean;
 }
@@ -35,9 +37,12 @@ export interface Booking {
   endTime: string | null;
   address: string;
   town: Town | null;
+  /** Someone picked it, or that there is none, so the address doesn't change it. */
+  townPicked: boolean;
   /** Where it arrives or is returned, if someone said so. */
   endAddress: string;
   endTown: Town | null;
+  endTownPicked: boolean;
   /** Why someone should look whether it is still right. */
   check: { moved: number; outside: boolean } | null;
   /** Not there for a Viewer who isn't a Traveler. */

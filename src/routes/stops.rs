@@ -50,6 +50,7 @@ impl FromRequestParts<Arc<App>> for StopId {
 
 /// A Stop as the pages get it, in the order of its Day.
 #[derive(Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
 pub struct Stop {
     pub id: Uuid,
     #[serde(skip)]
@@ -60,6 +61,8 @@ pub struct Stop {
     pub time: Option<TimeOfDay>,
     pub address: String,
     pub town: Option<Town>,
+    /// Whether someone picked it, or that there is none. Then the address doesn't change it.
+    pub town_picked: bool,
     pub note: String,
     pub skipped: bool,
 }
@@ -89,10 +92,7 @@ async fn add(
     let name = input::line(&new.name, LONGEST_NAME)?;
     let note = input::text(&new.note, LONGEST_NOTE)?;
     let address = town::address(&new.address)?;
-    let town = match new.town {
-        Some(picked) => picked,
-        None => town::guess(&app.database, trip, &address).await?.town.map(Town::from),
-    };
+    let (town, picked) = town::of_new(&app.database, trip, new.town, &address).await?;
     let mut changes = app.database.begin().await?;
     let days = days::lock(&mut changes, trip).await?;
     let stop = Uuid::new_v4();
@@ -108,8 +108,8 @@ async fn add(
         return Err(Error::Conflict("too_many_stops"));
     }
     sqlx::query(
-        "INSERT INTO stops (id, trip_id, day_id, position, name, time, note, address, town)
-         VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8)",
+        "INSERT INTO stops (id, trip_id, day_id, position, name, time, note, address, town, town_picked)
+         VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $9)",
     )
     .bind(stop)
     .bind(trip)
@@ -119,6 +119,7 @@ async fn add(
     .bind(note)
     .bind(address)
     .bind(town)
+    .bind(picked)
     .execute(&mut *changes)
     .await?;
     order::put(&mut changes, trip, new.day, stop, Place::End).await?;
@@ -136,7 +137,7 @@ struct Changed {
     time: Option<Option<TimeOfDay>>,
     #[serde(default, deserialize_with = "given")]
     address: Option<Rewrite>,
-    /// `null` for none. If only the address changes, Trips works it out from that.
+    /// `null` for none. If only the address changes, Trips works it out from that, unless someone picked it.
     #[serde(default, deserialize_with = "given")]
     town: Option<Option<Town>>,
     #[serde(default, deserialize_with = "given")]
@@ -151,36 +152,31 @@ async fn change(
     State(app): State<Arc<App>>,
     Body(new): Body<Changed>,
 ) -> Result<StatusCode, Error> {
-    let town = match (new.town, &new.address) {
-        (None, Some(address)) => {
-            let address = town::address(address.now())?;
-            Some(town::guess(&app.database, trip, &address).await?.town.map(Town::from))
-        }
-        (picked, _) => picked,
-    };
+    let town = town::Change::read(&app.database, trip, new.town, new.address.as_ref()).await?;
     let mut changes = app.database.begin().await?;
     days::lock(&mut changes, trip).await?;
-    let (day, name, address, note): (Option<Uuid>, String, String, String) =
-        sqlx::query_as("SELECT day_id, name, address, note FROM stops WHERE id = $1 AND trip_id = $2")
-            .bind(stop)
-            .bind(trip)
-            .fetch_optional(&mut *changes)
-            .await?
-            .ok_or(Error::NotFound)?;
+    let is: Stop = sqlx::query_as("SELECT * FROM stops WHERE id = $1 AND trip_id = $2")
+        .bind(stop)
+        .bind(trip)
+        .fetch_optional(&mut *changes)
+        .await?
+        .ok_or(Error::NotFound)?;
+    let day = is.day_id;
     let name = new
         .name
-        .map(|new| new.over(&name, |text| input::line(text, LONGEST_NAME)));
-    let address = new.address.map(|new| new.over(&address, town::address));
+        .map(|new| new.over(&is.name, |text| input::line(text, LONGEST_NAME)));
+    let address = new.address.map(|new| new.over(&is.address, town::address));
     let note = new
         .note
-        .map(|new| new.over(&note, |text| input::text(text, LONGEST_NOTE)));
+        .map(|new| new.over(&is.note, |text| input::text(text, LONGEST_NOTE)));
+    let (town, picked) = town.over((is.town, is.town_picked));
     if day.is_none() && new.skipped == Some(true) {
         return Err(Error::Conflict("no_day"));
     }
     sqlx::query(
         "UPDATE stops SET name = coalesce($2, name), time = CASE WHEN $3 THEN $4 ELSE time END,
              note = coalesce($5, note), skipped = coalesce($6, skipped),
-             address = coalesce($7, address), town = CASE WHEN $8 THEN $9 ELSE town END
+             address = coalesce($7, address), town = $8, town_picked = $9
          WHERE id = $1",
     )
     .bind(stop)
@@ -190,8 +186,8 @@ async fn change(
     .bind(note.transpose()?)
     .bind(new.skipped)
     .bind(address.transpose()?)
-    .bind(town.is_some())
-    .bind(town.flatten())
+    .bind(town)
+    .bind(picked)
     .execute(&mut *changes)
     .await?;
     if new.time.is_some() {

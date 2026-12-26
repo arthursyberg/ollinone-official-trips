@@ -411,9 +411,14 @@ test("a Booking is changed a part at a time, and nobody's words are overwritten"
     expect([response.status(), await response.json()], text).toEqual([409, { error: "text_changed" }]);
   }
   expect(await now()).toMatchObject({ ...flight, town: {}, endTown: {}, private: { confirmation: "AB12CD" } });
-  // Where it ends is worked out from that address.
-  await plan.do("PATCH", `/bookings/${id}`, { endAddress: { was: "", now: "45 Main St, Stonington, ME 04681" } });
-  expect(await now()).toMatchObject({ town: { name: "Chicago" }, endTown: { name: "Stonington" } });
+  // Where it ends is worked out from that address, unless someone picked it.
+  const inStonington = { endAddress: { was: "", now: "45 Main St, Stonington, ME 04681" } };
+  await plan.do("PATCH", `/bookings/${id}`, inStonington);
+  expect(await now()).toMatchObject({ town: { name: "Chicago" }, endTown: { name: "Portland" } });
+  const other = await plan.book({ ...flight, startsOn: "2026-09-13", endsOn: "2026-09-13", endTown: undefined });
+  await plan.do("PATCH", `/bookings/${other}`, inStonington);
+  expect((await plan.read()).bookings[1]).toMatchObject({ town: { name: "Chicago" }, endTown: { name: "Stonington" } });
+  await plan.do("DELETE", `/bookings/${other}`);
   // A ticket has no end, and only one place.
   await plan.do("PATCH", `/bookings/${id}`, { kind: "ticket" });
   expect(await now()).toMatchObject({ kind: "ticket", endsOn: null, endTime: null, endAddress: "", endTown: null });

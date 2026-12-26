@@ -56,9 +56,13 @@
     endTime: booking?.endTime ?? "",
     town: (booking?.town ?? null) as Town | null | undefined,
     endTown: (booking?.endTown ?? null) as Town | null | undefined,
+    townPicked: booking?.townPicked ?? false,
+    endTownPicked: booking?.endTownPicked ?? false,
     travelers: booking?.private?.travelers ?? [],
   });
   type Rest = ReturnType<typeof restOf>;
+  /** The Towns go with whether someone picked them. */
+  type Part = Exclude<keyof Rest, "townPicked" | "endTownPicked">;
 
   // Someone else's change leaves alone what is typed here.
   // svelte-ignore state_referenced_locally
@@ -69,23 +73,19 @@
   let now = $state(restOf(booking));
 
   /** What the server gets of a new one. */
-  type NewBooking = ReturnType<typeof textsOf> & Record<keyof Rest, unknown>;
+  type NewBooking = ReturnType<typeof textsOf> & Record<Part, unknown>;
 
   const text = $derived(ends[now.kind]);
   const stored = $derived(deleted ? [] : (current?.private?.files ?? []));
   const travelers = $derived(open.trip!.travelers ?? []);
 
-  /** What the server gets of one of these. A Town is left out while it isn't known, so that the server works it out. */
-  function sent(part: keyof Rest) {
-    const value = now[part];
-    if (part === "town" || part === "endTown") return value === undefined ? undefined : ((value as Town)?.id ?? null);
-    return value === "" ? null : value;
+  /** What the server gets of one of these. A Town that nobody picked is left out, as the server works it out. */
+  function sent(part: Part, of: Rest = now) {
+    if (part === "town" || part === "endTown") return of[`${part}Picked`] ? (of[part]?.id ?? null) : undefined;
+    return of[part] === "" ? null : of[part];
   }
-  function isChanged(part: keyof Rest) {
-    if (part === "town" || part === "endTown") return now[part]?.id !== before[part]?.id;
-    return `${now[part]}` !== `${before[part]}`;
-  }
-  const parts = Object.keys(restOf()) as (keyof Rest)[];
+  const isChanged = (part: Part) => `${sent(part)}` !== `${sent(part, before)}`;
+  const parts = Object.keys(restOf()).filter((part) => !part.endsWith("Picked")) as Part[];
 
   interface AddedFile {
     file: File;
@@ -123,12 +123,14 @@
     // Whoever keeps someone else's address keeps the Town that came with it.
     for (const { name, keep } of texts.clashes) {
       if (keep !== "theirs" || !current) continue;
-      if (name === "address") now.town = (before = { ...before, town: current.town }).town;
-      if (name === "endAddress") now.endTown = (before = { ...before, endTown: current.endTown }).endTown;
+      const { town, townPicked, endTown, endTownPicked } = current;
+      const kept = name === "address" ? { town, townPicked } : name === "endAddress" ? { endTown, endTownPicked } : {};
+      Object.assign(now, kept);
+      before = { ...before, ...kept };
     }
     return texts.save(async (rewrites) => {
       if (draft.isNew) {
-        const rest = Object.fromEntries(parts.map((part) => [part, sent(part)])) as Record<keyof Rest, unknown>;
+        const rest = Object.fromEntries(parts.map((part) => [part, sent(part)])) as Record<Part, unknown>;
         const what = { ...rest, ...texts.now };
         const as = await draft.add(what, (what, key) => open.write("POST", "/bookings", what, key));
         // Its files went with the one that was deleted.
@@ -144,8 +146,6 @@
       // Only what was changed here, so that someone else's change to the rest stays.
       const changed: Record<string, unknown> = { ...rewrites };
       for (const part of parts) if (isChanged(part)) changed[part] = sent(part);
-      if (rewrites.address) changed.town = sent("town");
-      if (rewrites.endAddress) changed.endTown = sent("endTown");
       await change(changed);
     });
   }
@@ -158,7 +158,10 @@
     saving.make(async () => {
       if (!(await saveFields())) return;
       // That much is saved, whatever happens to the files.
-      if (current) [now.town, now.endTown] = [current.town, current.endTown];
+      if (current) {
+        const { town, townPicked, endTown, endTownPicked } = current;
+        Object.assign(now, { town, townPicked, endTown, endTownPicked });
+      }
       before = { ...now, travelers: [...now.travelers] };
       texts.startFrom(texts.now);
 
@@ -249,17 +252,32 @@
     {#if text && goesElsewhere(now.kind)}
       <fieldset>
         <legend>{text.start}</legend>
-        <AddressAndTown trip={open.trip!.id} bind:address={texts.now.address} bind:town={now.town} />
+        <AddressAndTown
+          trip={open.trip!.id}
+          bind:address={texts.now.address}
+          bind:town={now.town}
+          bind:picked={now.townPicked}
+        />
         {@render when("start", "startsOn", "startTime", true)}
       </fieldset>
       <fieldset>
         <legend>{text.end}</legend>
         {#if now.kind === "car"}<p class="quiet">Leave the address empty if it is the same.</p>{/if}
-        <AddressAndTown trip={open.trip!.id} bind:address={texts.now.endAddress} bind:town={now.endTown} />
+        <AddressAndTown
+          trip={open.trip!.id}
+          bind:address={texts.now.endAddress}
+          bind:town={now.endTown}
+          bind:picked={now.endTownPicked}
+        />
         {@render when("end", "endsOn", "endTime", !!now.endTime)}
       </fieldset>
     {:else}
-      <AddressAndTown trip={open.trip!.id} bind:address={texts.now.address} bind:town={now.town} />
+      <AddressAndTown
+        trip={open.trip!.id}
+        bind:address={texts.now.address}
+        bind:town={now.town}
+        bind:picked={now.townPicked}
+      />
       {@render when("start", "startsOn", "startTime", true)}
       {#if text}{@render when("end", "endsOn", "endTime", true)}{/if}
     {/if}

@@ -117,9 +117,12 @@ pub struct Booking {
     pub when: When,
     pub address: String,
     pub town: Option<Town>,
+    /// Whether someone picked it, or that there is none. Then the address doesn't change it.
+    pub town_picked: bool,
     /// Where a flight or train arrives, or a car is returned.
     pub end_address: String,
     pub end_town: Option<Town>,
+    pub end_town_picked: bool,
     /// Why someone should look whether it is still right. None once they said so.
     pub check: Option<Check>,
     /// Not there for a Viewer who isn't a Traveler.
@@ -207,8 +210,10 @@ struct Row {
     when: When,
     address: String,
     town: Option<Town>,
+    town_picked: bool,
     end_address: String,
     end_town: Option<Town>,
+    end_town_picked: bool,
     confirmation: String,
     day_one: Option<NaiveDate>,
     outside_is_right: bool,
@@ -255,8 +260,10 @@ pub async fn of(
             when: row.when,
             address: row.address,
             town: row.town,
+            town_picked: row.town_picked,
             end_address: row.end_address,
             end_town: row.end_town,
+            end_town_picked: row.end_town_picked,
             check,
             private: private.then_some(Private {
                 confirmation: row.confirmation,
@@ -382,14 +389,6 @@ async fn is_for(
     Ok(())
 }
 
-/// The Town someone picked, or else the one in the address.
-async fn town_in(app: &App, trip: Uuid, picked: Option<Option<Town>>, address: &str) -> Result<Option<Town>, Error> {
-    match picked {
-        Some(picked) => Ok(picked),
-        None => Ok(town::guess(&app.database, trip, address).await?.town.map(Town::from)),
-    }
-}
-
 fn confirmation(text: &str) -> Result<String, Error> {
     input::line_or_none(text, LONGEST_CONFIRMATION)
 }
@@ -428,13 +427,13 @@ async fn add(
     let kind = new.kind;
     let name = input::line(&new.name, LONGEST_NAME)?;
     let address = town::address(&new.address)?;
-    let town = town_in(&app, trip, new.town, &address).await?;
-    let (end_address, end_town) = if kind.ends_elsewhere() {
+    let (town, picked) = town::of_new(&app.database, trip, new.town, &address).await?;
+    let (end_address, (end_town, end_picked)) = if kind.ends_elsewhere() {
         let address = town::address(&new.end_address)?;
-        let town = town_in(&app, trip, new.end_town, &address).await?;
+        let town = town::of_new(&app.database, trip, new.end_town, &address).await?;
         (address, town)
     } else {
-        (String::new(), None)
+        (String::new(), (None, false))
     };
     let when = When {
         starts_on: new.starts_on,
@@ -460,8 +459,8 @@ async fn add(
     }
     sqlx::query(
         "INSERT INTO bookings (id, trip_id, kind, name, starts_on, start_time, ends_on, end_time,
-             address, town, end_address, end_town, confirmation, day_one)
-         SELECT $1, id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, starts_on FROM trips WHERE id = $2",
+             address, town, town_picked, end_address, end_town, end_town_picked, confirmation, day_one)
+         SELECT $1, id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, starts_on FROM trips WHERE id = $2",
     )
     .bind(booking)
     .bind(trip)
@@ -473,8 +472,10 @@ async fn add(
     .bind(when.end_time)
     .bind(address)
     .bind(town)
+    .bind(picked)
     .bind(end_address)
     .bind(end_town)
+    .bind(end_picked)
     .bind(confirmation)
     .execute(&mut *changes)
     .await?;
@@ -502,7 +503,7 @@ struct Changed {
     end_time: Option<Option<TimeOfDay>>,
     #[serde(default, deserialize_with = "given")]
     address: Option<Rewrite>,
-    /// `null` for none. If only the address changes, Trips works it out from that.
+    /// `null` for none. If only the address changes, Trips works it out from that, unless someone picked it.
     #[serde(default, deserialize_with = "given")]
     town: Option<Option<Town>>,
     #[serde(default, deserialize_with = "given")]
@@ -515,30 +516,14 @@ struct Changed {
     travelers: Option<Vec<String>>,
 }
 
-/// The new Town, if there is one: picked, or in an address that changed.
-async fn new_town(
-    app: &App,
-    trip: Uuid,
-    picked: Option<Option<Town>>,
-    address: Option<&Rewrite>,
-) -> Result<Option<Option<Town>>, Error> {
-    match (picked, address) {
-        (None, Some(address)) => {
-            let address = town::address(address.now())?;
-            Ok(Some(town_in(app, trip, None, &address).await?))
-        }
-        (picked, _) => Ok(picked),
-    }
-}
-
 async fn change(
     ToChange(trip): ToChange,
     BookingId(booking): BookingId,
     State(app): State<Arc<App>>,
     Body(new): Body<Changed>,
 ) -> Result<StatusCode, Error> {
-    let town = new_town(&app, trip, new.town, new.address.as_ref()).await?;
-    let end_town = new_town(&app, trip, new.end_town, new.end_address.as_ref()).await?;
+    let town = town::Change::read(&app.database, trip, new.town, new.address.as_ref()).await?;
+    let end_town = town::Change::read(&app.database, trip, new.end_town, new.end_address.as_ref()).await?;
     let mut changes = app.database.begin().await?;
     days::lock(&mut changes, trip).await?;
     let is: Row = sqlx::query_as(
@@ -551,8 +536,8 @@ async fn change(
     .ok_or(Error::NotFound)?;
 
     let kind = new.kind.unwrap_or(is.kind);
-    let town = town.unwrap_or(is.town);
-    let mut end_town = end_town.unwrap_or(is.end_town);
+    let (town, picked) = town.over((is.town, is.town_picked));
+    let (mut end_town, mut end_picked) = end_town.over((is.end_town, is.end_town_picked));
     let text = |new: Option<Rewrite>, is: String, checked: fn(&str) -> Result<String, Error>| match new {
         Some(new) => new.over(&is, checked),
         None => Ok(is),
@@ -562,7 +547,7 @@ async fn change(
     let mut end_address = text(new.end_address, is.end_address, town::address)?;
     let confirmation = text(new.confirmation, is.confirmation, confirmation)?;
     if !kind.ends_elsewhere() {
-        (end_address, end_town) = (String::new(), None);
+        (end_address, end_town, end_picked) = (String::new(), None, false);
     }
     let when = When {
         starts_on: new.starts_on.unwrap_or(is.when.starts_on),
@@ -575,9 +560,9 @@ async fn change(
     let dated = (when.starts_on, when.ends_on) != (is.when.starts_on, is.when.ends_on);
     sqlx::query(
         "UPDATE bookings SET kind = $2, name = $3, starts_on = $4, start_time = $5, ends_on = $6, end_time = $7,
-             address = $8, town = $9, end_address = $10, end_town = $11, confirmation = $12,
-             day_one = CASE WHEN $13 THEN coalesce(trips.starts_on, day_one) ELSE day_one END,
-             outside_is_right = outside_is_right AND NOT $13
+             address = $8, town = $9, town_picked = $10, end_address = $11, end_town = $12, end_town_picked = $13,
+             confirmation = $14, day_one = CASE WHEN $15 THEN coalesce(trips.starts_on, day_one) ELSE day_one END,
+             outside_is_right = outside_is_right AND NOT $15
          FROM trips WHERE bookings.id = $1 AND trips.id = trip_id",
     )
     .bind(booking)
@@ -589,8 +574,10 @@ async fn change(
     .bind(when.end_time)
     .bind(address)
     .bind(town)
+    .bind(picked)
     .bind(end_address)
     .bind(end_town)
+    .bind(end_picked)
     .bind(confirmation)
     .bind(dated)
     .execute(&mut *changes)
