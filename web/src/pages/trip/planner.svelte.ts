@@ -115,15 +115,13 @@ export class Planner {
   }
 
   /** Deletes a Stop or an Idea for good. It is no failure if someone else was faster. */
-  remove(stop: Stop, attempt: Attempt) {
+  async remove(stop: Stop) {
     const from = this.dayOf(stop);
-    return attempt.make(async () => {
-      await this.open.change("DELETE", `/stops/${stop.id}`);
-      this.deleting = undefined;
-      await tick();
-      this.said = this.#whereIs(stop);
-      this.#goOnFrom(from);
-    });
+    await this.open.change("DELETE", `/stops/${stop.id}`);
+    this.deleting = undefined;
+    await tick();
+    this.said = this.#whereIs(stop);
+    this.#goOnFrom(from);
   }
 
   /** Gives the keyboard the title of a Day or of the Ideas, when the row it was on is gone. */

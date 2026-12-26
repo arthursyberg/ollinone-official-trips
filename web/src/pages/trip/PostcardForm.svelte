@@ -4,22 +4,19 @@
 -->
 <script lang="ts">
   import { AddingPhotos } from "../../adding.svelte.ts";
-  import { api } from "../../api.ts";
   import { Attempt } from "../../attempt.svelte.ts";
-  import { altOf, isPhoto, photoAt, type Entry, type PhotoEntry } from "../../journal.ts";
   import { lettersIn } from "../../lettering.svelte.ts";
   import { Draft } from "../../once.svelte.ts";
   import BothVersions from "../../parts/BothVersions.svelte";
-  import ChoosePhotos from "../../parts/ChoosePhotos.svelte";
   import Dialog from "../../parts/Dialog.svelte";
   import Field from "../../parts/Field.svelte";
   import Greetings from "../../parts/Greetings.svelte";
-  import Loading from "../../parts/Loading.svelte";
   import Problem from "../../parts/Problem.svelte";
   import { frontOf, type Postcard } from "../../postcards.ts";
   import { Texts } from "../../texts.svelte.ts";
   import type { OpenTrip } from "../../trip.svelte.ts";
   import { at } from "../../today.ts";
+  import JournalPhotos from "./JournalPhotos.svelte";
   import NotSaved from "./NotSaved.svelte";
 
   interface Props {
@@ -52,16 +49,7 @@
   let photosBefore = $state(before.photos);
   const rearranged = $derived(chosen.join() !== photosBefore.join());
 
-  let photos = $state.raw<PhotoEntry[]>();
-  const loading = new Attempt();
-  const load = () =>
-    loading.make(async () => {
-      const entries = (await api<Entry[]>("GET", `/api/trips/${trip.id}/journal`)).filter(isPhoto);
-      const isFromHere = ({ takenIn }: Entry) => takenIn?.id === town.id;
-      // Those from this Town first.
-      photos = entries.toSorted((a, b) => Number(isFromHere(b)) - Number(isFromHere(a)));
-    });
-  load();
+  let journal = $state<JournalPhotos>();
 
   // svelte-ignore state_referenced_locally
   const adding = new AddingPhotos(open, `/api/trips/${open.trip!.id}`);
@@ -83,7 +71,7 @@
         adding.choose([photo], { day: taken?.id ?? likely(), stop: null, town: photo.where.town ?? town });
       }
       await adding.send();
-      await load();
+      await journal!.load();
       const added = sent.filter(({ state }) => state === "added").map(({ entry }) => entry);
       chosen = [...chosen, ...added].slice(0, lettersIn(town.name));
     } finally {
@@ -110,8 +98,6 @@
       });
       if (saved) onclose(draft.id);
     });
-
-  const small = (photo: string) => photoAt(trip.id, photo, "small");
 </script>
 
 <Dialog
@@ -154,21 +140,14 @@
       <Problem retry={() => add()}>The photo didn’t make it.</Problem>
     {/if}
   {/if}
-  {#if photos}
-    {#if photos.length}
-      <ChoosePhotos
-        label="One photo fills the front. Several fill the letters, in the order you choose them."
-        photos={photos.map((entry) => ({ id: entry.id, src: small(entry.id), alt: altOf(entry, trip) }))}
-        most={lettersIn(town.name)}
-        full="Every letter has a photo. Take one out to choose another."
-        bind:chosen
-      />
-    {/if}
-  {:else if loading.failed}
-    <Problem retry={load}>The photos couldn’t be loaded.</Problem>
-  {:else}
-    <Loading />
-  {/if}
+  <JournalPhotos
+    bind:this={journal}
+    {trip}
+    name={town.name}
+    label="One photo fills the front. Several fill the letters, in the order you choose them."
+    {town}
+    bind:chosen
+  />
   <div class="add">
     <button type="button" class="soft" disabled={picking} onclick={() => input!.click()}>
       {picking ? "Adding…" : "Add a new photo"}

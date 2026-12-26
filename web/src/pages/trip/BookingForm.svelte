@@ -14,7 +14,7 @@
   import Problem from "../../parts/Problem.svelte";
   import { Texts } from "../../texts.svelte.ts";
   import type { Town } from "../../town.ts";
-  import { mayChange, type Booking, type Kind, type OpenTrip } from "../../trip.svelte.ts";
+  import { mayChange, MOST_BOOKINGS, MOST_FILES, type Booking, type Kind, type OpenTrip } from "../../trip.svelte.ts";
   import NotSaved from "./NotSaved.svelte";
 
   interface Props {
@@ -31,7 +31,7 @@
   const refusals: Record<string, string> = {
     not_a_file_we_take: "It isn’t a PDF, JPEG, PNG or WebP.",
     too_large: "It is larger than 25 MB.",
-    too_many_files: "A booking can have 20 files at most.",
+    too_many_files: `A booking can have ${MOST_FILES} files at most.`,
   };
 
   // svelte-ignore state_referenced_locally
@@ -226,7 +226,7 @@
   {:else if saving.failed === "ends_before_start"}
     <Problem>It ends before it starts. Have a look at the dates and times.</Problem>
   {:else if saving.failed === "too_many_bookings"}
-    <Problem>A trip can have 500 bookings at most.</Problem>
+    <Problem>A trip can have {MOST_BOOKINGS} bookings at most.</Problem>
   {:else if !(deleted && saving.failed === "not_found")}
     <NotSaved {saving} {open} />
   {/if}

@@ -128,7 +128,7 @@
   {/if}
   {#if renaming && (mayChange(trip) || typed.any)}<RenameTrip {trip} {open} bind:shown={renaming} />{/if}
   {#if printing}<ItineraryPdf {trip} bind:shown={printing} />{/if}
-  {#if deleting}<DeleteTrip {trip} bind:shown={deleting} />{/if}
+  {#if deleting}<DeleteTrip {trip} onclose={() => (deleting = false)} />{/if}
 {:else}
   <Page title="Trip">
     <h1 class="spoken">Trip</h1>

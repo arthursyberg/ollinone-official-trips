@@ -161,6 +161,12 @@ export const MOST_DAYS = 366;
 /** The most Stops and Ideas a Trip can have. */
 export const MOST_STOPS = 2000;
 
+/** The most Bookings a Trip can have. */
+export const MOST_BOOKINGS = 500;
+
+/** The most files a Booking can have. */
+export const MOST_FILES = 20;
+
 /** The Trip whose page is open, for every tab of it. */
 export class OpenTrip {
   /** None until the server has answered. */
