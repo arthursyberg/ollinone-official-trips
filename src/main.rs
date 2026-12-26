@@ -2,6 +2,7 @@
 
 mod access;
 mod app;
+mod bare;
 mod clock;
 mod config;
 mod database;

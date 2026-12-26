@@ -18,17 +18,19 @@ use axum::{
     http::{HeaderValue, header},
     response::{IntoResponse, Response},
 };
-use futures_util::StreamExt;
 use tokio::{
     fs::{self, File},
     io::AsyncWriteExt,
-    time,
 };
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 use uuid::Uuid;
 
-use crate::{app::App, error::Error};
+use crate::{
+    app::App,
+    bare::{self, Upload},
+    error::Error,
+};
 
 /// Where a Trip's files go. It may not be there yet. Only make it for a Trip
 /// that is in the database already, or `sweep` takes it away.
@@ -114,7 +116,7 @@ pub enum Media {
 
 impl Media {
     /// How much of a file tells what it is.
-    const HEAD: usize = 12;
+    pub const HEAD: usize = 12;
 
     /// By what the file starts with, whatever anyone says it is.
     pub fn of(head: &[u8]) -> Option<Self> {
@@ -152,9 +154,10 @@ impl Media {
 }
 
 /// Stores what a request carries as it arrives, without holding it in memory
-/// or in `/tmp`. Refuses one of more than `longest` bytes as `too_large`, and
-/// anything that isn't a [`Media`] as `not_a_file_we_take`. Its name in the
-/// folder ends in `ending`.
+/// or in `/tmp`, and an image without its metadata, as [`bare`] says. Refuses
+/// one of more than `longest` bytes as `too_large`, and anything that isn't a
+/// [`Media`] as `not_a_file_we_take`. Its name in the folder ends in `ending`.
+/// Also gives how many bytes it has as it is stored.
 pub async fn receive<'a>(
     app: &'a App,
     trip: Uuid,
@@ -162,31 +165,15 @@ pub async fn receive<'a>(
     body: Body,
     longest: u64,
 ) -> Result<(New<'a>, Media, u64), Error> {
-    let mut file = New::for_trip(app, trip);
-    let mut out = file.create(ending).await?;
-    let mut head: Vec<u8> = Vec::with_capacity(Media::HEAD);
-    let mut size = 0;
-    let mut body = body.into_data_stream();
-    // They may stand still too long, hang up, or lose the connection.
-    while let Some(chunk) = time::timeout(PATIENCE, body.next()).await.map_err(|_| Error::Invalid)? {
-        let chunk = chunk.map_err(|_| Error::Invalid)?;
-        size += chunk.len() as u64;
-        head.extend(chunk.iter().take(Media::HEAD - head.len()));
-        let refused = size > longest || (head.len() == Media::HEAD && Media::of(&head).is_none());
-        if !refused {
-            out.write_all(&chunk).await?;
-        } else if size > 2 * longest {
-            // A browser only hears why once it has sent all, but there is a limit to that.
-            break;
-        }
+    let mut new = New::for_trip(app, trip);
+    let file = new.create(ending).await?;
+    let mut upload = Upload::new(body, longest);
+    let stored = bare::store(&mut upload, file).await;
+    if !matches!(stored, Err(Error::Internal(_))) {
+        upload.finish().await?;
     }
-    if size > longest {
-        return Err(Error::Conflict("too_large"));
-    }
-    let media = Media::of(&head).ok_or(Error::Conflict("not_a_file_we_take"))?;
-    // Not only in memory, once the database says it is there.
-    out.sync_all().await?;
-    Ok((file, media, size))
+    let (media, size) = stored?;
+    Ok((new, media, size))
 }
 
 /// Answers with a file, or with nothing if the browser has it already. Whoever

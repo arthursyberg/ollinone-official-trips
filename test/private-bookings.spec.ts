@@ -2,14 +2,17 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { APIResponse } from "@playwright/test";
 import { listen } from "./harness/events.ts";
 import { expect, test, type Person } from "./harness/index.ts";
-import { upload as photo } from "./harness/journal.ts";
+import { photo as jpeg, upload as photo } from "./harness/journal.ts";
 
-/** The start of a file of each kind, and something after it. */
+/** The smallest file of each kind, or nearly. */
 const contents = {
   "application/pdf": Buffer.from("%PDF-1.7\nBoarding pass QX71LM"),
-  "image/jpeg": Buffer.from("ffd8ffe000104a46494600010100", "hex"),
-  "image/png": Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"),
-  "image/webp": Buffer.from("RIFF\x24\0\0\0WEBPVP8 more", "latin1"),
+  "image/jpeg": jpeg("plain.jpg"),
+  "image/png": Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+  "image/webp": Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "base64"),
 };
 const pdf = contents["application/pdf"];
 
@@ -142,11 +145,7 @@ test("a file is taken by what is in it, whatever it is called", async ({ signIn,
 test("nothing in a file can run at Trips' own address", async ({ signIn, open, trips }) => {
   const nora = await signIn("Nora");
   const { booking } = await booked(nora);
-  const png = Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-    "base64",
-  );
-  const hostile = Buffer.concat([png, Buffer.from("<script>document.title = 'ran'</script>")]);
+  const hostile = Buffer.concat([contents["image/png"], Buffer.from("<script>document.title = 'ran'</script>")]);
   const image = await add(nora, booking, 'a"; filename=b.html\r\nX: é.png', hostile);
   const headers = (await nora.api.get(image)).headers();
   expect(headers).toMatchObject({

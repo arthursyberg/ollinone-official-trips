@@ -1,10 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, lose, test, type Person } from "./harness/index.ts";
+import { photo } from "./harness/journal.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 const phone = { hasTouch: true, isMobile: true, viewport: screens["small phone"] };
 const pdf = Buffer.from("%PDF-1.7 a boarding pass");
-const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+const png = photo("no-location.png");
 
 const button = (within: Page | Locator, name: string | RegExp) =>
   within.getByRole("button", { name, exact: typeof name === "string" });
