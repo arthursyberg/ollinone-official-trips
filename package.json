@@ -1,0 +1,41 @@
+{
+  "name": "trips",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "vite build",
+    "check": "svelte-check --tsconfig web/tsconfig.json --fail-on-warnings && tsc -p test && prettier --check .",
+    "format": "prettier --write . && cargo fmt",
+    "test": "playwright test",
+    "test:image": "scripts/test-image.sh"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource/be-vietnam-pro": "^6.0.0",
+    "@fontsource/bowlby-one": "^6.0.0",
+    "@fontsource/nanum-pen-script": "^6.0.0",
+    "@fontsource/playpen-sans": "^6.0.0",
+    "@fontsource/yellowtail": "^6.0.0",
+    "@playwright/test": "1.63.0",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "pdfjs-dist": "^6.5.438",
+    "pg": "^8.23.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "yaml": "^2.9.1"
+  },
+  "overrides": {
+    "playwright-core": "1.63.0"
+  }
+}

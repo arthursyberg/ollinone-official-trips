@@ -36,6 +36,7 @@ When you change something, say what and why in the pull request under "Changed f
 
 ## Where things are
 
+- Commands, layout, and how to add a route, table, page or test: `docs/development.md`
 - Words: `GLOSSARY.md`. Use its terms, and avoid the ones it says to avoid.
 - Decisions: `docs/adr/`
 - Designs: `docs/design/`

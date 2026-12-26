@@ -1,0 +1,15 @@
+*
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!src
+!towns
+!map
+!migrations
+!fonts
+!package.json
+!package-lock.json
+!vite.config.ts
+!web
+web/dist
+!apps

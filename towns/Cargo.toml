@@ -1,0 +1,15 @@
+[package]
+name = "towns"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+fst = "0.4.7"
+serde = { version = "1.0.230", features = ["derive"] }
+unicode-normalization = "0.1.25"
+
+[build-dependencies]
+fst = "0.4.7"
+unicode-normalization = "0.1.25"

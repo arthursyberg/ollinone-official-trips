@@ -1,0 +1,44 @@
+/* Every font comes from Trips itself: Vite copies these files into the build. */
+@import "@fontsource-variable/figtree/wght.css";
+@import "@fontsource/bowlby-one/400.css";
+@import "@fontsource/yellowtail/400.css";
+@import "@fontsource/nanum-pen-script/400.css";
+@import "@fontsource/playpen-sans/400.css";
+
+/*
+ * Figtree has no Vietnamese, and browsers squash its accents to make up for it.
+ * Those letters come from a font close to it, at Figtree's size. It has to be
+ * the first in --text, or Figtree is asked before it.
+ */
+@font-face {
+  font-family: "Vietnamese";
+  font-display: swap;
+  font-weight: 300 500;
+  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-400-normal.woff2") format("woff2");
+  size-adjust: 93%;
+  unicode-range: U+1A0-1A1, U+1AF-1B0, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Vietnamese";
+  font-display: swap;
+  font-weight: 600 900;
+  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-700-normal.woff2") format("woff2");
+  size-adjust: 93%;
+  unicode-range: U+1A0-1A1, U+1AF-1B0, U+1EA0-1EF9, U+20AB;
+}
+
+:root {
+  --text: "Vietnamese", "Figtree Variable", system-ui, sans-serif;
+  --lettering: "Bowlby One", "Arial Black", system-ui, sans-serif;
+  --script: "Yellowtail", cursive;
+  /* On Postcards. parts/PostcardBack.svelte says which of the two. */
+  --hand: "Nanum Pen Script", "Playpen Sans", cursive;
+  --any-hand: "Playpen Sans", cursive;
+}
+
+/* They took too long, and would move everything if they came now. */
+:root[data-fonts="late"] {
+  --text: system-ui, sans-serif;
+  --lettering: "Arial Black", system-ui, sans-serif;
+  --script: cursive;
+}
