@@ -13,9 +13,9 @@
   const id = $props.id();
 
   const name = $derived(card.town.name);
-  /** Such as `15 SEP` over `2026`, or `DAY 4` for a Trip without dates. */
+  /** Such as `15 SEP` over `2026`, or nothing for a Trip without dates. */
   const stamped = $derived.by((): [string, string] => {
-    if (!card.date) return card.days.length ? [`DAY ${card.days[0]}`, ""] : ["", ""];
+    if (!card.date) return ["", ""];
     const [year, , day] = card.date.split("-");
     const short = new Date(card.date).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
     return [`${Number(day)} ${short.toUpperCase()}`, year!];
@@ -24,7 +24,6 @@
     [
       `Postmark: ${name}`,
       card.date && `${dayAndMonth(card.date)} ${stamped[1]}`.replace(/( \d{4})\1$/, "$1"),
-      !card.date && card.days.length && `day ${card.days[0]}`,
       card.days.length && `${count(card.days.length, "day").toLowerCase()} there`,
     ]
       .filter(Boolean)
@@ -61,7 +60,7 @@
           <text class="town" font-size={Math.min(10.5, 112 / name.length)}>
             <textPath href="#{id}-arc" startOffset="50%">{name.toUpperCase()}</textPath>
           </text>
-          <text x="50" y={stamped[1] ? 48.5 : 54}>{stamped[0]}</text>
+          <text x="50" y="48.5">{stamped[0]}</text>
           <text x="50" y="61">{stamped[1]}</text>
         </g>
         <g stroke-width="2.4">

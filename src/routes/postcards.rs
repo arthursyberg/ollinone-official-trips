@@ -98,7 +98,7 @@ async fn all(State(app): State<Arc<App>>, SignedIn(user): SignedIn, zone: Zone) 
             .map(|first| today::from_afar(first, trip.days as usize, &zone));
         let begun = far.as_ref().map(|turns| today::begun(turns, app.clock.now()));
         // No Day has come, so there is nothing but what someone made.
-        if !trip.has_cards && (trip.starts_on.is_none() || begun == Some(0)) {
+        if !trip.has_cards && begun == Some(0) {
             continue;
         }
         let plan = Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?;

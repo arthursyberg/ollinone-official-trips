@@ -233,14 +233,36 @@ test("if its Town leaves the Trip, a card someone worked on is kept, and is as b
   expect(names(await postcards(maine, nora))).toEqual(["Portland", "Bristol", "Camden"]);
 });
 
-test("a Trip without dates has the cards that someone made, without a date", async ({ signIn, clock }) => {
+test("a Trip without dates has a card for each Town at once, and from its dates on the usual ones", async ({
+  signIn,
+  clock,
+}) => {
   const nora = await signIn("nora");
-  const maine = await coast(nora);
-  await clock.set(AFTER);
+  const maine = await coast(nora, { startsOn: null });
+  const start = async (startsOn: string | null) =>
+    expect((await nora.api.put(`${maine.at}/start`, { data: { startsOn } })).status()).toBe(204);
+  await clock.set("2026-09-13T16:00:00Z");
+  const photo = await maine.photo(nora, maine.days[2]!);
+  const untouched = { id: null, author: null, date: null };
+  const everyTown = [
+    { ...untouched, town: { name: "Portland" }, days: [1] },
+    { ...untouched, town: { name: "Bristol" }, days: [2] },
+    { ...untouched, town: { name: "Camden" }, days: [3, 4], photos: [photo] },
+  ];
+  expect(await postcards(maine, nora)).toMatchObject(everyTown);
+  expect(await all(nora)).toMatchObject([{ id: maine.at.split("/").at(-1), startsOn: null, postcards: everyTown }]);
+
+  // Day 2 is today, so nobody has come to Camden yet. What someone worked on stays all the same.
+  await start("2026-09-12");
+  expect(names(await postcards(maine, nora))).toEqual(["Portland", "Bristol"]);
+  await start(null);
   const card = await writeCard(maine, nora, { message: "Sails" });
-  expect((await nora.api.put(`${maine.at}/start`, { data: { startsOn: null } })).status()).toBe(204);
-  expect(await postcards(maine, nora)).toMatchObject([{ id: card, days: [3, 4], date: null }]);
-  expect(await all(nora)).toMatchObject([{ postcards: [{ id: card }] }]);
+  await start("2026-09-12");
+  expect((await postcards(maine, nora))[2]).toMatchObject({ id: card, days: [3, 4], date: "2026-09-14" });
+  await start("2027-09-12");
+  expect(await postcards(maine, nora)).toMatchObject([{ id: card }]);
+  await start(null);
+  expect(await postcards(maine, nora)).toMatchObject([{ id: null }, { id: null }, { id: card, date: null }]);
 });
 
 test("cards are credited to `removed user` and `deleted user` as the Journal is", async ({ signIn, clock, hub }) => {
@@ -265,21 +287,24 @@ test("the list of all Postcards has only Trips that this User can see, the lates
   const maine = await coast(nora);
   const older = await coast(nora, { name: "Older", startsOn: "2025-05-01" });
   const next = await coast(nora, { name: "Next", startsOn: "2027-05-01" });
-  await coast(nora, { name: "Some day", startsOn: null });
+  const someDay = await coast(nora, { name: "Some day", startsOn: null });
+  await Maine.start(nora, { name: "Nowhere yet", startsOn: null });
   await coast(theo, { name: "Theo’s own" });
   await clock.set(AFTER);
   const seen = async (person: Person) => (await all(person)).map(({ name }) => name);
-  expect(await seen(nora)).toEqual(["Maine", "Older"]);
+  expect(await seen(nora)).toEqual(["Maine", "Older", "Some day"]);
   expect((await all(nora))[0]).toMatchObject({ name: "Maine", postcards: [{}, {}, { days: [3, 4] }] });
   expect(await seen(theo)).toEqual(["Theo’s own"]);
   // A card in a Trip that is still to come is there because someone made it.
   await writeCard(next, nora);
-  expect(await seen(nora)).toEqual(["Next", "Maine", "Older"]);
+  expect(await seen(nora)).toEqual(["Next", "Maine", "Older", "Some day"]);
   await older.share(theo, "viewer");
   expect(await seen(theo)).toEqual(["Theo’s own", "Older"]);
   await older.unshare(theo);
   expect(await seen(theo)).toEqual(["Theo’s own"]);
   expect((await nora.api.delete(maine.at)).status()).toBe(204);
+  expect(await seen(nora)).toEqual(["Next", "Older", "Some day"]);
+  expect((await nora.api.delete(someDay.at)).status()).toBe(204);
   expect(await seen(nora)).toEqual(["Next", "Older"]);
 });
 

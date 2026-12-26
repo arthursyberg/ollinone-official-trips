@@ -44,7 +44,8 @@ pub struct Postcard {
 
 /// Every Postcard of a Trip, by Town in the order of the Route, and then those
 /// from Towns it no longer goes to. `begun` is how many of its Days have
-/// ([`today::begun`](crate::today::begun)): a Town has a card from the first Day there.
+/// ([`today::begun`](crate::today::begun)): a Town has a card from the first Day there,
+/// and at once on a Trip without dates.
 pub async fn of(
     now: &mut Transaction<'_, Postgres>,
     trip: Uuid,
@@ -53,6 +54,8 @@ pub async fn of(
     route: &Route,
     begun: usize,
 ) -> sqlx::Result<Vec<Postcard>> {
+    let dated = plan.days.first().is_some_and(|day| day.date.is_some());
+    let is_due = |visited: &Visited| !dated || visited.days[0] <= begun;
     let stored: Vec<Postcard> = sqlx::query_as(
         "SELECT postcards.id, town, message, addressee,
              username AS author,
@@ -81,7 +84,7 @@ pub async fn of(
             left_out.push(card);
         }
     }
-    let untouched = |visited: &&Visited| !by_town.contains_key(&visited.town) && visited.days[0] <= begun;
+    let untouched = |visited: &&Visited| !by_town.contains_key(&visited.town) && is_due(visited);
     let photos = if route.towns.iter().any(|visited| untouched(&visited)) {
         photos_by_town(now, trip, plan).await?
     } else {
@@ -91,7 +94,7 @@ pub async fn of(
     for visited in &route.towns {
         let mut from_here = match by_town.remove(&visited.town) {
             Some(cards) => cards,
-            None if visited.days[0] <= begun => {
+            None if is_due(visited) => {
                 let there = photos.get(&visited.town).map_or(&[][..], Vec::as_slice);
                 vec![untouched_from(visited, there)]
             }

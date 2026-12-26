@@ -48,7 +48,10 @@
       </section>
     {:else}
       <Empty title="No postcards yet">
-        <p>Each town on a trip gets one by itself, from the first day you are there.</p>
+        <p>
+          Each town on a trip gets one by itself, from the first day you are there. A trip without dates has them at
+          once.
+        </p>
       </Empty>
     {/each}
   {/if}

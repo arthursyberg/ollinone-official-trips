@@ -14,7 +14,7 @@
     <p>
       {trip.startsOn
         ? "Each town on this trip gets one by itself, from the first day there."
-        : "Once this trip has dates, each of its towns gets one by itself, from the first day there."}
+        : "Each town on this trip gets one by itself."}
     </p>
   </Empty>
 {/if}

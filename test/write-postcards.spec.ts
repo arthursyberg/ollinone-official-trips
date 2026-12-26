@@ -387,15 +387,32 @@ test("with many Postcards, only those near the screen are drawn and load their p
   await expect(cards(page).last().locator("svg")).toHaveCount(1);
 });
 
-test("before the first Day, and without dates, the tab says when cards come", async ({ signIn, open, clock }) => {
+test("before the first Day, and without a Town, the tab says when cards come", async ({ signIn, open, clock }) => {
   const nora = await signIn("Nora");
   const maine = await coast(nora);
   await clock.set("2026-08-01T12:00:00Z");
   const page = await open(nora, `${maine.page}/postcards`);
   await expect(page.getByText("from the first day there")).toBeVisible();
-  const open_ = await Maine.start(nora, { startsOn: null, days: 2 });
-  await page.goto(`${open_.page}/postcards`);
-  await expect(page.getByText("Once this trip has dates")).toBeVisible();
+  const undated = await Maine.start(nora, { startsOn: null, days: 2 });
+  await page.goto(`${undated.page}/postcards`);
+  await expect(page.getByText("Each town on this trip gets one by itself.")).toBeVisible();
+});
+
+test("on a Trip without dates, a card is postmarked in its Town without a date", async ({ signIn, open }) => {
+  const nora = await signIn("Nora");
+  const maine = await coast(nora, { startsOn: null });
+  const page = await open(nora, `${maine.page}/postcards`, phone);
+  await expect(cards(page)).toHaveCount(3);
+  await cards(page).last().tap();
+  await button(viewer(page), "Turn it over").tap();
+  await expect(viewer(page).getByText("Postmark: Camden, two days there.")).toBeVisible();
+  const back = viewer(page).locator(".postcard-back");
+  await expect(back.locator(".postmark")).toHaveText(/^\s*CAMDEN\s*$/);
+  // The stamp has as many days as they spend there.
+  await expect(back.locator(".stamp")).toHaveText(/^\s*2\s*Camden\s*$/);
+  await page.goto("/postcards");
+  await expect(page.getByRole("heading", { name: "Maine" })).toBeVisible();
+  await expect(cards(page)).toHaveCount(3);
 });
 
 test("everything written shows on the back, whatever its alphabet and length", async ({ signIn, open, clock }) => {

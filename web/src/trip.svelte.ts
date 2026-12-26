@@ -138,7 +138,7 @@ export interface Trip {
     /** Whether someone chose them. If not, Trips took some from the whole Journal. */
     chosen: boolean;
   };
-  /** One for each Town from the first Day there, and those from Towns it no longer goes to last. */
+  /** One for each Town from the first Day there, or at once without dates, and those from Towns it no longer goes to last. */
   postcards: Postcard[];
   /** Who is going, for those who may see whom a Booking is for. */
   travelers: { id: string; username: string }[] | null;
