@@ -6,7 +6,8 @@
  * table. on-ground and on-second are the colors for text on those two. accent
  * is for links, times and the one button that matters most: it reads on light,
  * on panel and under light text. New pairings of text and color must reach a
- * contrast of 4.5 to 1, which test/look.spec.ts checks for every set.
+ * contrast of 4.5 to 1, which test/look.spec.ts checks for every set. sea and
+ * land are for maps, and deep text reads on both.
  */
 [data-colors="coral"] {
   --ground: #f0503c;
@@ -22,6 +23,8 @@
   --letter-1: #58aaa0;
   --letter-2: #ff9d8a;
   --letter-3: #ffd8c2;
+  --sea: #58aaa0;
+  --land: #ffd9c2;
 }
 [data-colors="lagoon"] {
   --ground: #2fb3a3;
@@ -37,6 +40,8 @@
   --letter-1: #ff8f7d;
   --letter-2: #fff0dc;
   --letter-3: #ffc26e;
+  --sea: #2fb3a3;
+  --land: #fff0dc;
 }
 [data-colors="plum"] {
   --ground: #6b2454;
@@ -52,6 +57,8 @@
   --letter-1: #f0784f;
   --letter-2: #ffc9a8;
   --letter-3: #e58fb4;
+  --sea: #e58fb4;
+  --land: #ffe0cd;
 }
 [data-colors="moss"] {
   --ground: #3f7a4b;
@@ -67,6 +74,8 @@
   --letter-1: #f3b6c0;
   --letter-2: #fbe7d0;
   --letter-3: #e9784f;
+  --sea: #8dbb97;
+  --land: #fbe7d0;
 }
 [data-colors="rose"] {
   --ground: #f7a8b4;
@@ -82,6 +91,8 @@
   --letter-1: #b3263f;
   --letter-2: #fff3ec;
   --letter-3: #5fae9d;
+  --sea: #5fae9d;
+  --land: #fde3e3;
 }
 [data-colors="clay"] {
   --ground: #d9703a;
@@ -97,6 +108,8 @@
   --letter-1: #7a2b2f;
   --letter-2: #f8dcb4;
   --letter-3: #8fb8a4;
+  --sea: #8fb8a4;
+  --land: #f8dcb4;
 }
 [data-colors="mint"] {
   --ground: #a9dcc6;
@@ -112,6 +125,8 @@
   --letter-1: #e2553f;
   --letter-2: #2e8577;
   --letter-3: #f6b08e;
+  --sea: #7cc6ab;
+  --land: #fffaf0;
 }
 [data-colors="lilac"] {
   --ground: #c5aee0;
@@ -127,6 +142,8 @@
   --letter-1: #2f6b57;
   --letter-2: #ff8d78;
   --letter-3: #ffe6dc;
+  --sea: #c5aee0;
+  --land: #ffe6dc;
 }
 
 /* Made from the set, so they are worked out again wherever one is worn. */
@@ -136,4 +153,9 @@
   /* The edge of a field, and a line between rows. */
   --edge-line: color-mix(in srgb, var(--deep) 60%, var(--panel));
   --line: color-mix(in srgb, var(--ground) 25%, var(--light));
+  /* On a map: borders, those within a country, roads and railways. */
+  --border: color-mix(in srgb, var(--deep) 65%, var(--land));
+  --region: color-mix(in srgb, var(--deep) 26%, var(--land));
+  --road: color-mix(in srgb, var(--ground) 38%, var(--land));
+  --rail: color-mix(in srgb, var(--deep) 40%, var(--land));
 }

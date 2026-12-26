@@ -5,6 +5,11 @@
 
   Inside, `name` is the page's <h1>. A page without it writes its own.
 -->
+<script module lang="ts">
+  /** The page that dressed <html> last. */
+  let dresser: object;
+</script>
+
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { outsideTrips, type Look } from "../look.ts";
@@ -30,8 +35,12 @@
 
   // On <html>, so that dialogs and the space around the page wear it too.
   $effect.pre(() => {
+    const me = (dresser = {});
     document.documentElement.dataset.colors = look.colors;
-    return () => (document.documentElement.dataset.colors = outsideTrips.colors);
+    return () => {
+      // The next page may be here before this one goes.
+      if (dresser === me) document.documentElement.dataset.colors = outsideTrips.colors;
+    };
   });
 </script>
 

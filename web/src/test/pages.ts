@@ -9,5 +9,6 @@ export const pages: Record<string, Page> =
     ? {
         "/parts": (await import("./Parts.svelte")).default,
         "/parts/looks": (await import("./Looks.svelte")).default,
+        "/parts/map": (await import("./StillMap.svelte")).default,
       }
     : {};
