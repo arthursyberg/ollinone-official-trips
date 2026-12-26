@@ -25,11 +25,21 @@
     tabs.map(({ path, label }) => ({ href: `/trips/${params.trip}${path && `/${path}`}`, label })),
   );
 
+  const { adding } = open;
+  // Photos that aren't in the Journal yet would be lost with the page.
+  typed.hold(() => adding.any && !open.gone && !!trip && mayChange(trip));
+
   let choosingLook = $state(false);
   let renaming = $state(false);
   let showingPeople = $state(false);
   let deleting = $state(false);
 </script>
+
+<svelte:window
+  onbeforeunload={(event) => {
+    if (adding.any) event.preventDefault();
+  }}
+/>
 
 {#if !tab || (open.gone && !trip)}
   <NotFound />

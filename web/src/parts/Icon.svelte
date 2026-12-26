@@ -3,6 +3,8 @@
   const icons = {
     up: "m6 15 6-6 6 6",
     down: "m6 9 6 6 6-6",
+    left: "m15 6-6 6 6 6",
+    right: "m9 6 6 6-6 6",
     more: "M5 12h.01M12 12h.01M19 12h.01",
     grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
     close: "m6 6 12 12M18 6 6 18",

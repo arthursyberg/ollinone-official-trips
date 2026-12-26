@@ -97,7 +97,7 @@ export function partsOf(jpeg: Buffer) {
   const parts: number[] = [];
   let [width, height] = [0, 0];
   expect(jpeg.readUInt16BE(0)).toBe(0xffd8);
-  for (let at = 2; ; ) {
+  for (let at = 2; ;) {
     const [mark, part] = [jpeg[at]!, jpeg[at + 1]!];
     if (mark !== 0xff) throw new Error(`no part of a JPEG at ${at}`);
     parts.push(part);

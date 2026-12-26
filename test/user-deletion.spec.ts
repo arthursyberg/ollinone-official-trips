@@ -1,4 +1,5 @@
 import { expect, test, type Person } from "./harness/index.ts";
+import { expectNoMetadata, Maine, photo } from "./harness/journal.ts";
 
 async function share(owner: Person, trip: string, user: Person, role: "editor" | "viewer") {
   expect((await owner.api.put(`${trip}/people/${user.id}`, { data: { role } })).status()).toBe(204);
@@ -136,7 +137,7 @@ test("nothing Trips tells anyone names a deleted User any more", async ({ signIn
       "/api/me",
       "/api/trips",
       "/api/recently-deleted",
-      ...[anas, bens].flatMap((at) => [at, `${at}/people`]),
+      ...[anas, bens].flatMap((at) => [at, `${at}/people`, `${at}/journal`]),
     ];
     return (await Promise.all(paths.map(async (path) => (await ben.api.get(path)).text()))).join("\n");
   };
@@ -145,6 +146,60 @@ test("nothing Trips tells anyone names a deleted User any more", async ({ signIn
   expect(await told()).not.toContain(ana.username);
   expect(await told()).not.toContain(ana.id);
   expect(await people(ben, bens)).toEqual(["ben: owner"]);
+});
+
+test("what a deleted User added to others' Journals stays, credited to a deleted user", async ({
+  signIn,
+  hub,
+  files,
+}) => {
+  const [ana, ben, cleo] = [await signIn("ana-of-the-hub"), await signIn("ben"), await signIn("cleo")];
+  const maine = await Maine.start(ben);
+  await maine.share(ana, "editor");
+  await maine.share(cleo, "editor");
+  const [day] = maine.days as [string];
+  const note = await maine.note(ana, day, "A lighthouse shaped like a pepper mill");
+  const id = await maine.photo(ana, day, { text: "The pepper mill" }, photo("first-day.jpg"));
+  await maine.note(cleo, day, "And a salt mill");
+  const count = await files.count();
+  // It is all the same whether they could still see it.
+  await maine.unshare(ana);
+
+  expect(await hub.sendNotice({ subject: ana.id })).toBe(204);
+  expect(await maine.journal(ben)).toMatchObject([
+    { text: "A lighthouse shaped like a pepper mill", author: null, left: "hub", mine: false },
+    { id, text: "The pepper mill", author: null, left: "hub", mine: false },
+    { text: "And a salt mill", author: "cleo", left: null },
+  ]);
+  const told = await (await ben.api.get(`${maine.at}/journal`)).text();
+  for (const secret of [ana.username, ana.id]) expect(told).not.toContain(secret);
+  const kept = await ben.api.get(`${maine.at}/photos/${id}`);
+  expect(kept.status()).toBe(200);
+  expectNoMetadata(await kept.body());
+  expect(await files.count()).toBe(count);
+
+  // Nobody can put words in their mouth, and the Owner can still remove them.
+  const rewrite = { text: { was: "The pepper mill", now: "The salt mill" } };
+  for (const person of [ben, cleo]) expect(await maine.change(person, id, rewrite)).toBe(403);
+  expect(await maine.remove(cleo, note)).toBe(403);
+  expect(await maine.remove(ben, note)).toBe(204);
+  // A new account isn't the old one, not even with the same id.
+  await maine.share(await signIn(ana), "editor");
+  expect(await maine.journal(ben)).toMatchObject([{ author: null, left: "hub" }, { author: "cleo" }]);
+});
+
+test("a Trip that passes on keeps its Journal, with the new Owner able to remove what is in it", async ({
+  signIn,
+  hub,
+}) => {
+  const [ana, ben] = [await signIn("ana"), await signIn("ben")];
+  const maine = await Maine.start(ana);
+  await maine.share(ben, "editor");
+  const id = await maine.photo(ana, maine.days[0]!);
+  expect(await maine.remove(ben, id)).toBe(403);
+  expect(await hub.sendNotice({ subject: ana.id })).toBe(204);
+  expect(await maine.journal(ben)).toMatchObject([{ id, author: null, left: "hub" }]);
+  expect(await maine.remove(ben, id)).toBe(204);
 });
 
 for (const after of [0, 3, 10, 30]) {

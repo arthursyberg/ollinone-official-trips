@@ -1,3 +1,4 @@
+import { AddingPhotos } from "./adding.svelte.ts";
 import { api, Refused } from "./api.ts";
 import { daysBetween, today } from "./dates.svelte.ts";
 import { latest } from "./latest.ts";
@@ -75,10 +76,13 @@ export class OpenTrip {
   refused = $state(false);
   /** How often the Trip was loaded. Whatever loads more about it does that again when this changes. */
   loaded = $state(0);
+  /** The photos on their way into its Journal. They go on whichever tab is open. */
+  adding: AddingPhotos;
   #path: string;
 
   constructor(id: string) {
     this.#path = `/api/trips/${id}`;
+    this.adding = new AddingPhotos(this, this.#path);
   }
 
   /** Loads the Trip, now and whenever someone changes it, until what this gives is called. */

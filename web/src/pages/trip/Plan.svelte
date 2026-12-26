@@ -3,10 +3,11 @@
   import { tick } from "svelte";
   import { Attempt } from "../../attempt.svelte.ts";
   import Problem from "../../parts/Problem.svelte";
-  import { MOST_DAYS } from "../../trip.svelte.ts";
+  import { MOST_DAYS, type Day } from "../../trip.svelte.ts";
   import { typed } from "../../typed.svelte.ts";
   import DayList from "./DayList.svelte";
   import ChooseDay from "./ChooseDay.svelte";
+  import DayHasEntries from "./DayHasEntries.svelte";
   import DayPlan from "./DayPlan.svelte";
   import DeleteStop from "./DeleteStop.svelte";
   import Ideas from "./Ideas.svelte";
@@ -27,8 +28,12 @@
     void changing.make(() => open.change("POST", "/days", { before }));
   }
 
+  /** The last Day someone wanted to remove. */
+  let removing = $state<Day>();
+
   function removeDay(index: number) {
     const day = trip.days[index]!;
+    removing = day;
     void changing.make(async () => {
       await open.change("DELETE", `/days/${day.id}`);
       // The button that did it is gone, so the keyboard goes on from the nearest Day.
@@ -43,6 +48,8 @@
   <div class="problem">
     {#if changing.failed === "too_many_days"}
       <Problem>A trip can have {MOST_DAYS} days at most.</Problem>
+    {:else if changing.failed === "day_has_entries"}
+      <DayHasEntries {trip} day={removing!} />
     {:else}
       <Problem retry={changing.again}>That change wasn’t saved.</Problem>
     {/if}

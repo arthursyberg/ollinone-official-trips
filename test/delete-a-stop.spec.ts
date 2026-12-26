@@ -195,3 +195,18 @@ test("asking whether to delete a Stop fits every screen", async ({ signIn, open 
   await button(page, "Delete this stop").click();
   await fitsEveryScreen(page);
 });
+
+test("the question says that notes and photos about a Stop stay, and they do", async ({ signIn, open }) => {
+  const ana = await signIn("ana");
+  const { address, at, days, stop } = await make(ana);
+  const note = { day: days[0], stop, text: "First lighthouse" };
+  expect((await ana.api.post(`${at}/journal`, { data: note })).status()).toBe(201);
+  const page = await open(ana, address);
+  await button(page, "More for Lighthouse").click();
+  await button(page, "Delete this stop").click();
+  await expect(dialog(page, "Delete Lighthouse?")).toContainText("Notes and photos about it stay in the Journal");
+  await button(dialog(page, "Delete Lighthouse?"), "Delete it").click();
+  await reads(page, "Day 1", ["Walk"]);
+  await page.getByRole("link", { name: "Journal" }).click();
+  await expect(list(page, "Day 1").getByRole("listitem")).toHaveText(/First lighthouse\s*ana\s/);
+});

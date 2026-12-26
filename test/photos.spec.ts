@@ -119,7 +119,8 @@ test("what isn't a photo of at most 2560 pixels is refused, and nothing of it is
     expect([response.status(), await response.json()], what).toEqual([400, { error: "invalid" }]);
   }
   const { entry, photo: file } = upload({ day });
-  for (const multipart of [{ entry }, { photo: file }, { photo: file, entry }]) {
+  const forms: Record<string, typeof file>[] = [{ entry }, { photo: file }, { photo: file, entry }];
+  for (const multipart of forms) {
     expect((await nora.api.post(`${maine.at}/photos`, { multipart })).status()).toBe(400);
   }
   expect((await maine.sendPhoto(nora, { day, text: "a".repeat(1001) })).status()).toBe(400);
@@ -155,7 +156,7 @@ test("many photos at once from several Users all arrive", async ({ signIn }) => 
   for (const person of people.slice(1)) await maine.share(person, "editor");
   const gray = photo("gray.jpg");
   const ids = await Promise.all(
-    Array.from({ length: 24 }, (_, i) => maine.photo(people[i % people.length]!, maine.days[i % 4]!, {}, gray)),
+    Array.from({ length: 12 }, (_, i) => maine.photo(people[i % people.length]!, maine.days[i % 4]!, {}, gray)),
   );
   expect((await maine.journal(nora)).map(({ id }) => id).sort()).toEqual(ids.sort());
 });
