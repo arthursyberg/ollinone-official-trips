@@ -120,6 +120,7 @@ test("sharing with everyone says what it means, and who keeps access when it sto
   const kim = await signIn("Kim");
   expect((await kim.api.get(`/api${address}`)).status()).toBe(200);
   await button(everyone, "Stop sharing with everyone").click();
+  await expect(everyone.getByRole("heading")).toHaveText("Share with everyone");
   await expect(rows(page)).toHaveText([/Nora/, /Theo/, /June\s*Editor/]);
   expect((await kim.api.get(`/api${address}`)).status()).toBe(404);
 });
