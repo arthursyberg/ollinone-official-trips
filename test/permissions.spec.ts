@@ -20,6 +20,9 @@ const routes: Record<string, Row> = {
   "PATCH /api/trips/{trip}/look": { stranger: 401, user: 404, owner: 204, body: { colors: "plum" } },
   "POST /api/trips/{trip}/days": { stranger: 401, user: 404, owner: 201, body: { before: null } },
   "DELETE /api/trips/{trip}/days/{day}": { stranger: 401, user: 404, owner: 204 },
+  "POST /api/trips/{trip}/stops": { stranger: 401, user: 404, owner: 201, body: { day: null, name: "Lunch" } },
+  "PATCH /api/trips/{trip}/stops/{stop}": { stranger: 401, user: 404, owner: 204, body: { name: "Lunch" } },
+  "PUT /api/trips/{trip}/stops/{stop}/place": { stranger: 401, user: 404, owner: 204, body: { day: null } },
 };
 
 /** Routes anyone on the internet reaches. The spec has the whole list. */
@@ -39,8 +42,10 @@ for (const [route, { body, ...statuses }] of Object.entries({ ...routes, ...open
     const people: Record<Person, APIRequestContext> = { stranger, user, owner };
     const { id: trip } = await (await owner.post("/api/trips", { data: { name: "Maine", days: 2 } })).json();
     const { days } = await (await owner.get(`/api/trips/${trip}`)).json();
+    const planned = { data: { day: days[0].id, name: "Lighthouse" } };
+    const { id: stop } = await (await owner.post(`/api/trips/${trip}/stops`, planned)).json();
     const ask = (api: APIRequestContext, trip: string, body: unknown) => {
-      const real = path.replace("{trip}", trip).replace("{day}", days[0].id);
+      const real = path.replace("{trip}", trip).replace("{day}", days[0].id).replace("{stop}", stop);
       return api.fetch(real, { method, data: body, maxRedirects: 0 });
     };
     // The Owner comes last, as they may change what the others ask for.

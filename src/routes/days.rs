@@ -18,6 +18,7 @@ use crate::{
     app::App,
     error::Error,
     input::Body,
+    order,
 };
 
 /// So that nobody fills the Hub with Days. It is enough for a year.
@@ -99,6 +100,7 @@ async fn remove(ToChange(trip): ToChange, DayId(day): DayId, State(app): State<A
     if days.len() == 1 {
         return Err(Error::Conflict("last_day"));
     }
+    order::send_to_ideas(&mut changes, trip, day).await?;
     sqlx::query("DELETE FROM days WHERE id = $1")
         .bind(day)
         .execute(&mut *changes)

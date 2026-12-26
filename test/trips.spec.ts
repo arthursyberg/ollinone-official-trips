@@ -8,8 +8,9 @@ interface Trip {
   look: { colors: string; background: string };
   startsOn: string | null;
   days: { id: string; number: number; date: string | null }[];
+  ideas: unknown[];
 }
-type Listed = Omit<Trip, "days"> & { days: number };
+type Listed = Omit<Trip, "days" | "ideas"> & { days: number };
 
 /** Makes a Trip and gives its address. */
 async function make(person: Person, trip: Record<string, unknown> = {}): Promise<string> {
@@ -31,7 +32,9 @@ test("a new Trip needs only a name", async ({ signIn }) => {
   expect(await list(ana)).toEqual([]);
   const trip = await look(ana, await make(ana, { name: "  Japan, some day " }));
   expect(trip).toMatchObject({ name: "Japan, some day", startsOn: null, days: [{ number: 1, date: null }] });
-  expect(await list(ana)).toEqual([{ ...trip, days: 1 }]);
+  const { ideas, ...listed } = trip;
+  expect(ideas).toEqual([]);
+  expect(await list(ana)).toEqual([{ ...listed, days: 1 }]);
 });
 
 test("a name says something, on one line that isn't too long", async ({ signIn }) => {

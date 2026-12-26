@@ -27,7 +27,9 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **A route.** Write it in a module in `src/routes/`, and merge its `routes()` into `signed_in` in `src/app.rs`. Take `SignedIn(user)` to know who asks. `?` turns any failure into a 500 that tells the browser nothing; return an `Error` for a refusal. Take what the page sends as `Body<T>` from `src/input.rs`. Put its path under `/api/`, or a browser without a session gets a redirect and not a 401. Then add its line to `test/permissions.spec.ts`, which fails until you do.
 
-**A route about a Trip.** Its address starts with `/api/trips/{trip}`, and its first argument is `ToSee(trip)` or `ToChange(trip)` from `src/access.rs`. That is the one place that knows what a User may do with a Trip: whoever may not see it gets the 404 of a Trip that doesn't exist, whatever else is wrong with the request. In `test/permissions.spec.ts`, `{trip}` and `{day}` stand for real ones.
+**A route about a Trip.** Its address starts with `/api/trips/{trip}`, and its first argument is `ToSee(trip)` or `ToChange(trip)` from `src/access.rs`. That is the one place that knows what a User may do with a Trip: whoever may not see it gets the 404 of a Trip that doesn't exist, whatever else is wrong with the request. In `test/permissions.spec.ts`, `{trip}`, `{day}` and `{stop}` stand for real ones.
+
+**Something on a Day.** Everything on a Day is in one order, which only `src/order.rs` sets: it moves one thing at a time, and keeps what has a time in order of time. In `web/src/pages/trip/`, `planner.svelte.ts` moves things for the page, and `Rows.svelte` draws the order of a Day and of the Ideas.
 
 **A table.** Add `migrations/000N_what.sql`, and never change one that has been released. What a User alone owns references `users` with `ON DELETE CASCADE`, so that User Deletion erases it. Raise `dataVersion` in `apps/trips/ollinone.yaml` when a migration changes the shape of data that a release has written.
 
