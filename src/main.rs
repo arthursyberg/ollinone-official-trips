@@ -3,6 +3,7 @@
 mod access;
 mod app;
 mod bare;
+mod bookings;
 mod clock;
 mod config;
 mod database;

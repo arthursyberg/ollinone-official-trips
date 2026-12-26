@@ -17,14 +17,14 @@ use tokio::time;
 use uuid::Uuid;
 
 use crate::{
-    access::{self, ToChange, ToSee},
+    access::{self, PhotoId, ToChange, ToSee},
     app::App,
     error::Error,
     files::{self, New, PATIENCE},
     guard::SignedIn,
     once::{Added, Once},
     photo::LARGEST_UPLOAD,
-    routes::journal::{self, NewEntry, Photo, PhotoId, Place},
+    routes::journal::{self, NewEntry, Photo, Place},
     town::Town,
 };
 

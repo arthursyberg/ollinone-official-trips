@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{FromRequestParts, State},
-    http::{StatusCode, request::Parts},
+    extract::State,
+    http::StatusCode,
     routing::{get, patch, post},
 };
 use chrono::NaiveDate;
@@ -19,7 +19,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::{
-    access::{self, Part, ToChange, id_in_path},
+    access::{self, Part, PostcardId, ToChange},
     app::App,
     error::Error,
     guard::SignedIn,
@@ -30,7 +30,7 @@ use crate::{
     postcards::{self, Postcard},
     route::Route,
     routes::days,
-    today::{self, Zone},
+    today::{self, Asking, Zone},
     town::Town,
 };
 
@@ -46,16 +46,6 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/postcards", get(all))
         .route("/api/trips/{trip}/postcards", post(write))
         .route("/api/trips/{trip}/postcards/{postcard}", patch(change).delete(remove))
-}
-
-struct PostcardId(Uuid);
-
-impl FromRequestParts<Arc<App>> for PostcardId {
-    type Rejection = Error;
-
-    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
-        id_in_path(parts, app, "postcard").await.map(Self)
-    }
 }
 
 /// A Trip that has Postcards, with only what its heading and their fronts need.
@@ -90,22 +80,24 @@ async fn all(State(app): State<Arc<App>>, SignedIn(user): SignedIn, zone: Zone) 
     .bind(&user.id)
     .fetch_all(&mut *now)
     .await?;
+    let asking = Asking {
+        user: &user,
+        zone: &zone,
+        at: app.clock.now(),
+    };
     let mut found = Vec::new();
     for mut trip in trips {
-        let far = trip
-            .starts_on
-            .filter(|&first| today::is_far(first, trip.days as usize, app.clock.now()))
-            .map(|first| today::from_afar(first, trip.days as usize, &zone));
-        let begun = far.as_ref().map(|turns| today::begun(turns, app.clock.now()));
+        let dates = (trip.starts_on, trip.days);
+        let (turns, plan) = asking.turns(&mut now, trip.id, dates, trip.part).await?;
+        let begun = today::begun(&turns, asking.at);
         // No Day has come, so there is nothing but what someone made.
-        if !trip.has_cards && begun == Some(0) {
+        if !trip.has_cards && trip.starts_on.is_some() && begun == 0 {
             continue;
         }
-        let plan = Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?;
-        let begun = begun.unwrap_or_else(|| {
-            let turns = today::turns(&plan, trip.part.traveling.then_some(&*user.id), &zone);
-            today::begun(&turns, app.clock.now())
-        });
+        let plan = match plan {
+            Some(plan) => plan,
+            None => Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?,
+        };
         trip.postcards = postcards::of(&mut now, trip.id, &user.id, &plan, &Route::through(&plan), begun).await?;
         if !trip.postcards.is_empty() {
             found.push(trip);

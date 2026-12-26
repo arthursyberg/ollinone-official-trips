@@ -10,23 +10,22 @@ use std::sync::Arc;
 use axum::{
     Router,
     body::Body,
-    extract::{FromRequestParts, Query, Request, State},
-    http::{HeaderValue, StatusCode, header, request::Parts},
+    extract::{Query, Request, State},
+    http::{HeaderValue, StatusCode, header},
     response::Response,
     routing::{get, post},
 };
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
-use uuid::Uuid;
 
 use crate::{
-    access::{self, ToChange, ToSeePrivate, id_in_path},
+    access::{self, BookingId, FileId, ToChange, ToSeePrivate},
     app::App,
     error::Error,
     files::{self, Media},
     guard::SignedIn,
     once::{Added, Once},
-    routes::{bookings::BookingId, days},
+    routes::days,
 };
 
 /// In bytes. web/src/pages/trip/BookingForm.svelte says it too.
@@ -44,16 +43,6 @@ pub fn routes() -> Router<Arc<App>> {
             "/api/trips/{trip}/bookings/{booking}/files/{file}",
             get(read).delete(remove),
         )
-}
-
-struct FileId(Uuid);
-
-impl FromRequestParts<Arc<App>> for FileId {
-    type Rejection = Error;
-
-    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
-        id_in_path(parts, app, "file").await.map(Self)
-    }
 }
 
 #[derive(Deserialize)]

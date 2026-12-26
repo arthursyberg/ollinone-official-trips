@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use axum::{
     Router,
-    extract::{FromRequestParts, State},
-    http::{StatusCode, request::Parts},
+    extract::State,
+    http::StatusCode,
     routing::{delete, post},
 };
 use serde::Deserialize;
@@ -13,7 +13,7 @@ use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::{
-    access::{ToChange, id_in_path},
+    access::{DayId, ToChange},
     app::App,
     error::Error,
     input::Body,
@@ -28,18 +28,6 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/trips/{trip}/days", post(add))
         .route("/api/trips/{trip}/days/{day}", delete(remove))
-}
-
-/// The `{day}` in the route's address. Whether the Trip has it is for the
-/// route to find out.
-pub struct DayId(pub Uuid);
-
-impl FromRequestParts<Arc<App>> for DayId {
-    type Rejection = Error;
-
-    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
-        id_in_path(parts, app, "day").await.map(Self)
-    }
 }
 
 /// The Trip's Days in order, which no other request can change until

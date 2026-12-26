@@ -5,21 +5,21 @@ use std::sync::Arc;
 
 use axum::{
     Router,
-    extract::{FromRequestParts, State},
-    http::{StatusCode, request::Parts},
+    extract::State,
+    http::StatusCode,
     routing::{patch, post, put},
 };
-use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
+use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::{
-    access::{ToChange, id_in_path},
+    access::{StopId, ToChange},
     app::App,
     error::Error,
     input::{self, Body, Rewrite, TimeOfDay, given},
     once::{Added, Once},
     order::{self, Place},
+    plan::Stop,
     routes::days,
     town::{self, Town},
 };
@@ -34,37 +34,6 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/trips/{trip}/stops", post(add))
         .route("/api/trips/{trip}/stops/{stop}", patch(change).delete(remove))
         .route("/api/trips/{trip}/stops/{stop}/place", put(place))
-}
-
-/// The `{stop}` in the route's address. Whether the Trip has it is for the
-/// route to find out.
-pub struct StopId(pub Uuid);
-
-impl FromRequestParts<Arc<App>> for StopId {
-    type Rejection = Error;
-
-    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
-        id_in_path(parts, app, "stop").await.map(Self)
-    }
-}
-
-/// A Stop as the pages get it, in the order of its Day.
-#[derive(Serialize, FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct Stop {
-    pub id: Uuid,
-    #[serde(skip)]
-    pub day_id: Option<Uuid>,
-    #[serde(skip)]
-    pub position: i32,
-    pub name: String,
-    pub time: Option<TimeOfDay>,
-    pub address: String,
-    pub town: Option<Town>,
-    /// Whether someone picked it, or that there is none. Then the address doesn't change it.
-    pub town_picked: bool,
-    pub note: String,
-    pub skipped: bool,
 }
 
 #[derive(Deserialize)]

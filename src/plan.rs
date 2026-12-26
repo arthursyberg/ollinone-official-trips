@@ -5,16 +5,13 @@ use std::collections::HashMap;
 
 use chrono::{Days, NaiveDate};
 use serde::Serialize;
-use sqlx::{PgPool, Postgres, Transaction};
+use sqlx::{FromRow, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::{
+    bookings::{self, Booking},
     error::Error,
     input::TimeOfDay,
-    routes::{
-        bookings::{self, Booking},
-        stops::Stop,
-    },
     town::Town,
 };
 
@@ -37,6 +34,25 @@ pub struct Day {
     pub date: Option<NaiveDate>,
     /// Everything on it, in one order. The stays it is a night of come last.
     pub items: Vec<Item>,
+}
+
+/// A Stop as the pages get it, in the order of its Day.
+#[derive(Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct Stop {
+    pub id: Uuid,
+    #[serde(skip)]
+    pub day_id: Option<Uuid>,
+    #[serde(skip)]
+    pub position: i32,
+    pub name: String,
+    pub time: Option<TimeOfDay>,
+    pub address: String,
+    pub town: Option<Town>,
+    /// Whether someone picked it, or that there is none. Then the address doesn't change it.
+    pub town_picked: bool,
+    pub note: String,
+    pub skipped: bool,
 }
 
 #[derive(Serialize)]

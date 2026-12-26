@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{FromRequestParts, State},
-    http::{StatusCode, request::Parts},
+    extract::State,
+    http::StatusCode,
     routing::{get, patch},
 };
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,7 @@ use sqlx::{FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::{
-    access::{self, ToChange, ToSee, id_in_path},
+    access::{self, EntryId, ToChange, ToSee},
     app::App,
     error::Error,
     files,
@@ -40,29 +40,6 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/trips/{trip}/journal", get(read).post(add))
         .route("/api/trips/{trip}/journal/{entry}", patch(change).delete(remove))
-}
-
-/// The `{entry}` in the route's address. Whether the Trip has it is for the
-/// route to find out.
-pub struct EntryId(pub Uuid);
-
-impl FromRequestParts<Arc<App>> for EntryId {
-    type Rejection = Error;
-
-    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
-        id_in_path(parts, app, "entry").await.map(Self)
-    }
-}
-
-/// The `{photo}` in the route's address, which is the id of its entry.
-pub struct PhotoId(pub Uuid);
-
-impl FromRequestParts<Arc<App>> for PhotoId {
-    type Rejection = Error;
-
-    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
-        id_in_path(parts, app, "photo").await.map(Self)
-    }
 }
 
 #[derive(Serialize, FromRow)]

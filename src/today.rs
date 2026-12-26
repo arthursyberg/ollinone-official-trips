@@ -9,11 +9,16 @@ use axum::{extract::FromRequestParts, http::request::Parts};
 use chrono::{DateTime, Days, NaiveDate, NaiveTime, TimeDelta, TimeZone, Utc};
 use chrono_tz::Tz;
 use serde::Serialize;
+use sqlx::{Postgres, Transaction};
+use uuid::Uuid;
 
 use crate::{
+    access::Part,
+    bookings::Booking,
+    error::Error,
     plan::{Item, Moment, Plan, Which},
-    routes::bookings::Booking,
     town::Town,
+    users::User,
 };
 
 /// No flight takes longer, nor most trains. One that does has a wrong date.
@@ -42,15 +47,43 @@ impl<S: Sync> FromRequestParts<S> for Zone {
     }
 }
 
+/// Who asks about several Trips at once, and when.
+pub struct Asking<'a> {
+    pub user: &'a User,
+    pub zone: &'a Zone,
+    pub at: DateTime<Utc>,
+}
+
+impl Asking<'_> {
+    /// The [`turns`] of one of these Trips, which starts on this date and has so
+    /// many Days, and its plan if it had to be read for them.
+    pub async fn turns(
+        &self,
+        now: &mut Transaction<'_, Postgres>,
+        trip: Uuid,
+        (starts_on, days): (Option<NaiveDate>, i64),
+        part: Part,
+    ) -> Result<(Vec<Turn>, Option<Plan>), Error> {
+        let Some(first) = starts_on else {
+            return Ok((Vec::new(), None));
+        };
+        if is_far(first, days as usize, self.at) {
+            return Ok((from_afar(first, days as usize, self.zone), None));
+        }
+        let plan = Plan::read(now, trip, part.may_see_private()).await?;
+        Ok((turns(&plan, part, self.user, self.zone), Some(plan)))
+    }
+}
+
 /// Whether a Trip is so far from its dates that no clock anywhere matters. Its
 /// plan needn't be read to say that it is still to come or over.
-pub fn is_far(first: NaiveDate, days: usize, now: DateTime<Utc>) -> bool {
+fn is_far(first: NaiveDate, days: usize, now: DateTime<Utc>) -> bool {
     let from_first = (now.date_naive() - first).num_days();
     from_first < -2 || from_first > days as i64 + 2
 }
 
 /// When a Trip starts and when it is over, for one that [`is_far`].
-pub fn from_afar(first: NaiveDate, days: usize, Zone(zone): &Zone) -> Vec<Turn> {
+fn from_afar(first: NaiveDate, days: usize, Zone(zone): &Zone) -> Vec<Turn> {
     let turn = |date, day| Turn {
         from: midnight(date, *zone),
         day,
@@ -60,9 +93,10 @@ pub fn from_afar(first: NaiveDate, days: usize, Zone(zone): &Zone) -> Vec<Turn> 
 }
 
 /// Every change of "today" on a Trip, in order. A Trip without dates has none.
-/// `traveler` is the id of the User who asks if they are a Traveler: Bookings
-/// that are only for others don't say where they are.
-pub fn turns(plan: &Plan, traveler: Option<&str>, Zone(zone): &Zone) -> Vec<Turn> {
+/// `part` is that of the User who asks: if they are a Traveler, Bookings that are
+/// only for others don't say where they are.
+pub fn turns(plan: &Plan, part: Part, user: &User, Zone(zone): &Zone) -> Vec<Turn> {
+    let traveler = part.traveling.then_some(&*user.id);
     match plan.days.first().and_then(|day| day.date) {
         Some(first) => Way::of(plan, first, traveler, *zone).turns(),
         None => Vec::new(),

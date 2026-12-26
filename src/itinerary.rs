@@ -10,14 +10,11 @@ use unicode_segmentation::UnicodeSegmentation;
 use uuid::Uuid;
 
 use crate::{
+    bookings::{Booking, Kind},
     error::Error,
     input::TimeOfDay,
     look::Colors,
-    plan::{Day, Item, Moment, Plan, Which},
-    routes::{
-        bookings::{Booking, Kind},
-        stops::Stop,
-    },
+    plan::{Day, Item, Moment, Plan, Stop, Which},
     town::Town,
 };
 

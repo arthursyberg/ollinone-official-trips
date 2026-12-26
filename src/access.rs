@@ -171,8 +171,34 @@ pub async fn may_still_change(app: &App, user: &User, trip: Uuid) -> Result<(), 
 
 /// The id in the route's address under this name. What isn't an id is the id
 /// of nothing.
-pub async fn id_in_path(parts: &mut Parts, app: &Arc<App>, name: &str) -> Result<Uuid, Error> {
+async fn id_in_path(parts: &mut Parts, app: &Arc<App>, name: &str) -> Result<Uuid, Error> {
     in_path(parts, app, name).await?.parse().map_err(|_| Error::NotFound)
+}
+
+/// Whatever else of a Trip has an id in a route's address, such as `{stop}`.
+/// Whether the Trip has it is for the route to find out.
+macro_rules! ids {
+    ($($name:ident: $in_path:literal),+ $(,)?) => {$(
+        pub struct $name(pub Uuid);
+
+        impl FromRequestParts<Arc<App>> for $name {
+            type Rejection = Error;
+
+            async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
+                id_in_path(parts, app, $in_path).await.map(Self)
+            }
+        }
+    )+};
+}
+
+ids! {
+    DayId: "day",
+    StopId: "stop",
+    BookingId: "booking",
+    FileId: "file",
+    EntryId: "entry",
+    PhotoId: "photo",
+    PostcardId: "postcard",
 }
 
 /// The `{user}` in the route's address. Whether there is such a User is for

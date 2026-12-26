@@ -27,7 +27,7 @@ use crate::{
     postcards::{self, Postcard},
     route::Route,
     routes::days::{self, MOST_DAYS},
-    today::{self, Turn, Zone},
+    today::{self, Asking, Turn, Zone},
 };
 
 const LONGEST_NAME: usize = 80;
@@ -78,15 +78,15 @@ async fn list(State(app): State<Arc<App>>, SignedIn(user): SignedIn, zone: Zone)
     .bind(&user.id)
     .fetch_all(&mut *now)
     .await?;
+    let asking = Asking {
+        user: &user,
+        zone: &zone,
+        at: app.clock.now(),
+    };
     for Listed { trip, days, today } in &mut trips {
         trip.letters = Letters::of(&mut now, trip.id, &trip.name).await?;
-        let Some(first) = trip.starts_on else { continue };
-        *today = if today::is_far(first, *days as usize, app.clock.now()) {
-            today::from_afar(first, *days as usize, &zone)
-        } else {
-            let plan = Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?;
-            today::turns(&plan, trip.part.traveling.then_some(&*user.id), &zone)
-        };
+        let dates = (trip.starts_on, *days);
+        (*today, _) = asking.turns(&mut now, trip.id, dates, trip.part).await?;
     }
     Ok(Json(trips))
 }
@@ -121,7 +121,7 @@ async fn read(
     trip.letters = Letters::of(&mut now, trip.id, &trip.name).await?;
     let plan = Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?;
     let route = Route::through(&plan);
-    let today = today::turns(&plan, trip.part.traveling.then_some(&*user.id), &zone);
+    let today = today::turns(&plan, trip.part, &user, &zone);
     let begun = today::begun(&today, app.clock.now());
     let postcards = postcards::of(&mut now, trip.id, &user.id, &plan, &route, begun).await?;
     Ok(Json(Opened {

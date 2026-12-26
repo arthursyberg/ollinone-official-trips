@@ -8,8 +8,8 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::{
+    bookings::{Booking, Kind},
     plan::{Item, Moment, Plan, Which},
-    routes::bookings::{Booking, Kind},
     town::Town,
 };
 
