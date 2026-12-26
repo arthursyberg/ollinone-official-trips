@@ -2,6 +2,7 @@
 <script lang="ts">
   import { short } from "../../dates.svelte.ts";
   import { mayChange } from "../../trip.svelte.ts";
+  import { typed } from "../../typed.svelte.ts";
   import type { TabProps } from "./tabs.ts";
   import StartDate from "./StartDate.svelte";
 
@@ -32,7 +33,7 @@
   {#if mayChange(trip)}<button class="outline wide" onclick={onadd}>Add a day</button>{/if}
 </div>
 
-{#if moving && mayChange(trip)}<StartDate {trip} {open} bind:shown={moving} />{/if}
+{#if moving && (mayChange(trip) || typed.any)}<StartDate {trip} {open} bind:shown={moving} />{/if}
 
 <style>
   p {

@@ -79,9 +79,9 @@
   {#if deleting}
     <DeleteBooking {open} booking={deleting} onclose={() => (deleting = undefined)} ondeleted={deleted} />
   {/if}
-  {#if starting}
-    <StartDate {trip} {open} bind:shown={starting} suggested={trip.bookings[0]?.startsOn} />
-  {/if}
+{/if}
+{#if starting && (mayChange(trip) || typed.any)}
+  <StartDate {trip} {open} bind:shown={starting} suggested={trip.bookings[0]?.startsOn} />
 {/if}
 
 <style>

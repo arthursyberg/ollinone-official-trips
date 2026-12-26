@@ -4,7 +4,7 @@
   import { reach } from "../../dates.svelte.ts";
   import Dialog from "../../parts/Dialog.svelte";
   import Field from "../../parts/Field.svelte";
-  import Problem from "../../parts/Problem.svelte";
+  import NotSaved from "./NotSaved.svelte";
   import type { TabProps } from "./tabs.ts";
 
   interface Props extends TabProps {
@@ -17,12 +17,13 @@
   // svelte-ignore state_referenced_locally (someone else's change leaves alone what is typed here)
   const before = trip.startsOn;
   // svelte-ignore state_referenced_locally
-  let startsOn = $state(before ?? suggested);
+  const first = before ?? suggested;
+  let startsOn = $state(first);
 
   const saving = new Attempt();
   const save = (startsOn: string | null) =>
     saving.make(async () => {
-      await open.change("PUT", "/start", { startsOn });
+      await open.write("PUT", "/start", { startsOn });
       shown = false;
     });
 </script>
@@ -31,9 +32,10 @@
   title={before ? "Move the trip" : "Set the start date"}
   bind:open={shown}
   onsubmit={() => save(startsOn)}
+  typed={startsOn !== first}
   busy={saving.busy}
 >
-  {#if saving.failed}<Problem retry={saving.again}>The date wasn’t saved.</Problem>{/if}
+  <NotSaved {saving} {open} />
   <Field
     label="Starts on"
     type="date"

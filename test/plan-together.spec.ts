@@ -211,6 +211,27 @@ test("what someone typed stays on the page when their role or the Trip is taken 
   await expect(heading(page, "This trip is gone")).toBeVisible();
 });
 
+test("a start date that is typed stays too, wherever it is set", async ({ signIn, open }) => {
+  const [nora, theo] = [await signIn("Nora"), await signIn("Theo")];
+  const { address, at } = await together(nora, theo);
+  const booking = { kind: "ticket", name: "Sail", startsOn: "2026-09-12" };
+  expect((await nora.api.post(`${at}/bookings`, { data: booking })).status()).toBe(201);
+  expect((await nora.api.put(`${at}/start`, { data: { startsOn: null } })).status()).toBe(204);
+  const page = await open(theo, address);
+  const alert = dialog(page).getByRole("alert");
+  for (const tab of ["Plan", "Bookings"]) {
+    await role(nora, at, theo, "editor");
+    await page.getByRole("link", { name: tab, exact: true }).click();
+    await button(page, "Set the start date").click(SOON);
+    await page.getByLabel("Starts on").fill("2027-05-01");
+    await role(nora, at, theo, "viewer");
+    await expect(alert).toContainText("you can only look at this trip now", SOON);
+    await expect(page.getByLabel("Starts on")).toHaveValue("2027-05-01");
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+  }
+});
+
 test("with no connection, a change says it wasn't saved, and afterwards the page catches up", async ({
   signIn,
   open,
