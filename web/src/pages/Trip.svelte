@@ -5,6 +5,7 @@
   import Problem from "../parts/Problem.svelte";
   import type { Params } from "../router.svelte.ts";
   import { mayChange, OpenTrip } from "../trip.svelte.ts";
+  import { typed } from "../typed.svelte.ts";
   import NotFound from "./NotFound.svelte";
   import ChangeLook from "./trip/ChangeLook.svelte";
   import People from "./trip/People.svelte";
@@ -15,6 +16,7 @@
   // App.svelte makes this page anew for another Trip, and keeps it from tab to tab.
   // svelte-ignore state_referenced_locally
   const open = new OpenTrip(params.trip!);
+  $effect(() => open.follow());
   const trip = $derived(open.trip);
   const tab = $derived(tabs.find(({ path }) => path === (params.tab ?? "")));
   const links = $derived(
@@ -25,8 +27,10 @@
   let showingPeople = $state(false);
 </script>
 
-{#if open.gone || !tab}
+{#if !tab || (open.gone && !trip)}
   <NotFound />
+{:else if open.gone && !typed.any}
+  <NotFound title="This trip is gone" />
 {:else if trip}
   <Page title={trip.name} look={trip.look} name={trip.name} tabs={links.length > 1 ? links : undefined}>
     {#snippet actions()}

@@ -24,10 +24,10 @@
     });
 </script>
 
-<Dialog title="Plan a trip" bind:open onsubmit={make}>
+<Dialog title="Plan a trip" bind:open onsubmit={make} typed={!!name}>
   {#if making.failed === "invalid"}
     <Problem>A trip needs a name, on one line.</Problem>
-  {:else if making.failed}
+  {:else if making.failed && making.failed !== "signed_out"}
     <Problem retry={making.again}>Your trip wasn’t saved. What you typed is still here.</Problem>
   {/if}
   <Field

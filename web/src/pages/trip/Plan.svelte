@@ -4,6 +4,7 @@
   import { Attempt } from "../../attempt.svelte.ts";
   import Problem from "../../parts/Problem.svelte";
   import { MOST_DAYS } from "../../trip.svelte.ts";
+  import { typed } from "../../typed.svelte.ts";
   import DayList from "./DayList.svelte";
   import ChooseDay from "./ChooseDay.svelte";
   import DayPlan from "./DayPlan.svelte";
@@ -68,7 +69,7 @@
   <p class="held" style:left="{planner.held.x}px" style:top="{planner.held.y}px">{planner.held.stop.name}</p>
 {/if}
 
-{#if writing && planner.allowed}
+{#if writing && (planner.allowed || typed.any)}
   {#if "stop" in writing}
     <StopForm {planner} stop={writing.stop} day={planner.dayOf(writing.stop)} />
   {:else}

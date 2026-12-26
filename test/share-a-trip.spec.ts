@@ -188,7 +188,7 @@ test("someone whose role changed meanwhile is told, and sees what they still can
   await expect(rows(page)).toHaveCount(2);
   await nora.api.delete(`/api${address}/people/${theo.id}`);
   await row(page, "Nora").getByLabel("Going on this trip").click();
-  await expect(page.getByRole("heading", { name: "There’s nothing here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This trip is gone" })).toBeVisible();
 });
 
 test("a change to who sees a Trip that wasn't saved says so, and can be tried again", async ({ signIn, open }) => {

@@ -50,6 +50,12 @@ export class Planner {
     return day === null ? ideas : (days.find(({ id }) => id === day)?.items ?? []);
   }
 
+  /** The Stop or Idea with this id, as it is now. */
+  find(id: string): Stop | undefined {
+    const { days, ideas } = this.open.trip!;
+    return [...days.flatMap(({ items }) => items), ...ideas].find((stop) => stop.id === id);
+  }
+
   dayOf(stop: Stop): DayId {
     return this.open.trip!.days.find(({ items }) => items.some(({ id }) => id === stop.id))?.id ?? null;
   }
