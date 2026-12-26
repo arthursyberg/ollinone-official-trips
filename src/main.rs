@@ -16,6 +16,7 @@ mod look;
 mod order;
 mod photo;
 mod plan;
+mod route;
 mod routes;
 mod sessions;
 mod town;

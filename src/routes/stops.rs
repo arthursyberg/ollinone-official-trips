@@ -59,9 +59,9 @@ pub struct Stop {
     name: String,
     time: Option<TimeOfDay>,
     address: String,
-    town: Option<Town>,
+    pub town: Option<Town>,
     note: String,
-    skipped: bool,
+    pub skipped: bool,
 }
 
 #[derive(Deserialize)]

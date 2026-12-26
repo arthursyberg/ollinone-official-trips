@@ -23,6 +23,7 @@ use crate::{
     look::{Background, Colors, Look},
     order,
     plan::{self, Plan},
+    route::Route,
     routes::days::{self, MOST_DAYS},
 };
 
@@ -77,6 +78,7 @@ struct Opened {
     trip: Trip,
     #[serde(flatten)]
     plan: Plan,
+    route: Route,
 }
 
 async fn read(
@@ -95,7 +97,8 @@ async fn read(
     .await?
     .ok_or(Error::NotFound)?;
     let plan = Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?;
-    Ok(Json(Opened { trip, plan }))
+    let route = Route::through(&plan);
+    Ok(Json(Opened { trip, plan, route }))
 }
 
 #[derive(Deserialize)]
