@@ -439,6 +439,9 @@ test("everything written shows on the back, whatever its alphabet and length", a
 test("the stamp and postmark are drawn in the Trip's Look", async ({ signIn, open, clock }) => {
   const nora = await signIn("Nora");
   const maine = await coast(nora);
+  const look = async (colors: string) =>
+    expect((await nora.api.patch(`${maine.at}/look`, { data: { colors, background: "sun" } })).status()).toBe(204);
+  await look("coral");
   await clock.set(AFTER);
   const page = await open(nora, `${maine.page}/postcards`, { reducedMotion: "reduce" });
   await card(page, "Camden").click();
@@ -448,12 +451,30 @@ test("the stamp and postmark are drawn in the Trip's Look", async ({ signIn, ope
     return pictureOf(page, viewer(page).locator(".picture"));
   };
   const before = await drawn();
-  await nora.api.patch(`${maine.at}/look`, { data: { colors: "lagoon", background: "rays" } });
+  await look("lagoon");
   await expect(viewer(page).locator(".postcard-back")).toHaveAttribute("data-colors", "lagoon");
   const after = await drawn();
-  // The sky, which fills most of it.
-  expect(before.share(before.at(10, 10))).toBeGreaterThan(0.2);
-  expect(after.share(before.at(10, 10))).toBe(0);
+  // The sky.
+  const [coral, lagoon] = ["#f0503c", "#2fb3a3"] as const;
+  expect(before.share(coral)).toBeGreaterThan(0.2);
+  expect(before.share(lagoon)).toBe(0);
+  expect(after.share(lagoon)).toBeGreaterThan(0.2);
+  expect(after.share(coral)).toBe(0);
+});
+
+test("a card whose Town left the Trip is still there to read", async ({ signIn, open, clock }) => {
+  const nora = await signIn("Nora");
+  const maine = await Maine.start(nora);
+  const stop = await maine.stop(maine.days[0]!, "Harbor", { town: towns.camden });
+  await writeCard(maine, nora, { message: "Pie" });
+  expect((await nora.api.delete(`${maine.at}/stops/${stop}`)).status()).toBe(204);
+  await clock.set(AFTER);
+  const page = await open(nora, `${maine.page}/postcards`);
+  await expect(page.getByRole("listitem")).toContainText("No longer on the route");
+  await card(page, "Camden", "Nora").click();
+  await button(viewer(page), "Turn it over").click();
+  await expect(viewer(page).getByText("Pie")).toBeVisible();
+  await expect(viewer(page).getByText("Postmark: Camden.")).toBeVisible();
 });
 
 test("Postcards fit every screen: all of them, a Trip's, both sides, the form and the question", async ({
