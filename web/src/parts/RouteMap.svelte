@@ -578,7 +578,7 @@
   .moves {
     display: flex;
     align-items: center;
-    background: #fff;
+    background: var(--paper);
     color: var(--deep);
   }
 

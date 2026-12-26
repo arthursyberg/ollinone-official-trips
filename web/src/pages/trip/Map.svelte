@@ -122,7 +122,7 @@
 
   .frame {
     padding: 0.55rem 0.55rem 0.2rem;
-    background: #fff;
+    background: var(--paper);
     box-shadow: var(--shadow);
   }
 

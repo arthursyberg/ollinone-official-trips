@@ -9,6 +9,12 @@
  * contrast of 4.5 to 1, which test/look.spec.ts checks for every set. sea and
  * land are for maps, where the names of towns are deep with an edge of land.
  */
+/* What is the same in every set: what is written or typed on, and what someone should look at. */
+:root {
+  --paper: #ffffff;
+  --warning: #ffd98f;
+  --on-warning: #3b2501;
+}
 [data-colors="coral"] {
   --ground: #f0503c;
   --second: #2f7f74;

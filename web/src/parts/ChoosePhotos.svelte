@@ -76,7 +76,7 @@
     display: block;
     width: 100%;
     aspect-ratio: 1;
-    border: 3px solid #fff;
+    border: 3px solid var(--paper);
     border-radius: var(--round);
     box-shadow: 0 0 0 1px var(--line);
     background: var(--panel);

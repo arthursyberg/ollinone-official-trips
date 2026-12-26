@@ -95,7 +95,7 @@
     overflow: hidden;
     height: 100%;
     min-height: 3.4rem;
-    border: 3px solid #fff;
+    border: 3px solid var(--paper);
     border-radius: var(--round);
     box-shadow: 0 0 0 1px var(--line);
   }

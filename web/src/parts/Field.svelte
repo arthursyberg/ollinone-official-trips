@@ -64,7 +64,7 @@
     padding: 0.6rem 0.8rem;
     border: 2px solid var(--edge-line);
     border-radius: var(--round);
-    background: #fff;
+    background: var(--paper);
     color: var(--deep);
     font: inherit;
   }

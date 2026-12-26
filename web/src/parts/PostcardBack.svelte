@@ -204,7 +204,7 @@
     width: calc(8 * var(--tooth));
     height: calc(10 * var(--tooth));
     padding: 1.35cqw 1.35cqw 0.9cqw;
-    background: #fff;
+    background: var(--paper);
     text-align: center;
     /* Holes along every edge, as many as fit. */
     mask:

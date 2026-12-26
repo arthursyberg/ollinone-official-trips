@@ -81,8 +81,8 @@
     margin-top: 0.25rem;
     padding: 0.1rem 0.6rem;
     border-radius: 0.3rem;
-    background: #ffd98f;
-    color: #3b2501;
+    background: var(--warning);
+    color: var(--on-warning);
     font-size: 0.95em;
     font-weight: 600;
   }
