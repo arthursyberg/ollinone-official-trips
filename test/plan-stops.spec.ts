@@ -287,3 +287,15 @@ test("the plan fits every screen, with whatever is written in it", async ({ sign
   await button(list(page, "Day 1"), "Add a stop").click();
   await fitsEveryScreen(page);
 });
+
+test("a Viewer reads the Stops and Ideas, and finds nothing to change them with", async ({ signIn, open }) => {
+  const [ana, ben] = [await signIn("ana"), await signIn("ben")];
+  const address = await make(ana, [["09:30 Lighthouse", "Sea glass"]], ["Stargazing"]);
+  expect((await ana.api.put(`/api${address}/people/${ben.id}`, { data: { role: "viewer" } })).status()).toBe(204);
+  const page = await open(ben, address);
+  await expect(rows(page, "Day 1")).toHaveText([/09:30\s*Lighthouse/, /Any time\s*Sea glass/]);
+  await reads(page, "Ideas", ["Stargazing"]);
+  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+  await expect(page.getByTitle("Drag to move")).toHaveCount(0);
+  await fitsEveryScreen(page);
+});

@@ -25,25 +25,27 @@
       <h2 id="day-{day.id}" tabindex="-1">Day {day.number}</h2>
       {#if day.date}<p>{long(day.date)}</p>{/if}
     </div>
-    <span>
-      <Menu label="More for Day {day.number}">
-        <button onclick={onaddbefore}>Add a day before</button>
-        <button onclick={onaddafter}>Add a day after</button>
-        {#if onremove}
-          <button onclick={onremove}>
-            <span>
-              Remove Day {day.number}
-              {#if day.items.length}<span class="quiet stays">Its stops go to Ideas</span>{/if}
-            </span>
-          </button>
-        {/if}
-      </Menu>
-    </span>
+    {#if planner.allowed}<span>
+        <Menu label="More for Day {day.number}">
+          <button onclick={onaddbefore}>Add a day before</button>
+          <button onclick={onaddafter}>Add a day after</button>
+          {#if onremove}
+            <button onclick={onremove}>
+              <span>
+                Remove Day {day.number}
+                {#if day.items.length}<span class="quiet stays">Its stops go to Ideas</span>{/if}
+              </span>
+            </button>
+          {/if}
+        </Menu>
+      </span>{/if}
   </header>
   <Rows items={day.items} day={day.id} {planner} empty="Nothing planned yet">
     {#snippet row(stop)}<StopRow {stop} {planner} />{/snippet}
   </Rows>
-  <button class="soft" onclick={() => (planner.writing = { day: day.id })}>Add a stop</button>
+  {#if planner.allowed}
+    <button class="soft" onclick={() => (planner.writing = { day: day.id })}>Add a stop</button>
+  {/if}
 </section>
 
 <style>

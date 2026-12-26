@@ -1,10 +1,12 @@
 //! The one place that answers "what may this User do with this Trip?". Every
-//! route with `{trip}` in its address takes [`ToSee`] or [`ToChange`], as its
-//! first argument, and what isn't a request to a Trip's own address asks
-//! [`role`].
+//! route with `{trip}` in its address takes [`ToSee`], [`ToChange`] or
+//! [`ToShare`], as its first argument, and what isn't a request to a Trip's own
+//! address asks [`role`]. A query about several Trips or Users joins the view
+//! `trip_people`, which says who has which role.
 //!
-//! Someone with no role gets the answer for a Trip that doesn't exist, before
-//! anything else about the request is looked at.
+//! Someone with no role gets the answer for a Trip that doesn't exist, and
+//! someone whose role isn't enough a refusal, before anything else about the
+//! request is looked at.
 
 use std::sync::Arc;
 
@@ -12,31 +14,38 @@ use axum::{
     extract::{FromRequestParts, RawPathParams},
     http::request::Parts,
 };
+use serde::Serialize;
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::{app::App, error::Error, guard::SignedIn, users::User};
 
 /// What a User is to a Trip. Those who have no role may not know it exists.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Role {
     Owner,
+    Editor,
+    Viewer,
 }
 
 impl Role {
     fn may_change(self) -> bool {
-        match self {
-            Self::Owner => true,
-        }
+        matches!(self, Self::Owner | Self::Editor)
+    }
+
+    fn may_share(self) -> bool {
+        self == Self::Owner
     }
 }
 
 pub async fn role(database: &PgPool, user: &User, trip: Uuid) -> sqlx::Result<Option<Role>> {
-    let owner: Option<String> = sqlx::query_scalar("SELECT owner_id FROM trips WHERE id = $1")
+    sqlx::query_scalar("SELECT role FROM trip_people WHERE trip_id = $1 AND user_id = $2")
         .bind(trip)
+        .bind(&user.id)
         .fetch_optional(database)
-        .await?;
-    Ok(owner.filter(|owner| *owner == user.id).map(|_| Role::Owner))
+        .await
 }
 
 /// The Trip in the route's address, which this User may look at.
@@ -45,12 +54,14 @@ pub struct ToSee(pub Uuid);
 /// The Trip in the route's address, whose plan this User may change.
 pub struct ToChange(pub Uuid);
 
+/// The Trip in the route's address, which this User may share or delete.
+pub struct ToShare(pub Uuid);
+
 impl FromRequestParts<Arc<App>> for ToSee {
     type Rejection = Error;
 
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
-        let (trip, _) = trip_and_role(parts, app).await?;
-        Ok(Self(trip))
+        trip_for(parts, app, |_| true).await.map(Self)
     }
 }
 
@@ -58,30 +69,58 @@ impl FromRequestParts<Arc<App>> for ToChange {
     type Rejection = Error;
 
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
-        let (trip, role) = trip_and_role(parts, app).await?;
-        if role.may_change() {
-            Ok(Self(trip))
-        } else {
-            Err(Error::NotFound)
-        }
+        trip_for(parts, app, Role::may_change).await.map(Self)
     }
 }
 
-async fn trip_and_role(parts: &mut Parts, app: &Arc<App>) -> Result<(Uuid, Role), Error> {
+impl FromRequestParts<Arc<App>> for ToShare {
+    type Rejection = Error;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
+        trip_for(parts, app, Role::may_share).await.map(Self)
+    }
+}
+
+async fn trip_for(parts: &mut Parts, app: &Arc<App>, may: fn(Role) -> bool) -> Result<Uuid, Error> {
     let SignedIn(user) = SignedIn::from_request_parts(parts, app).await?;
     let trip = id_in_path(parts, app, "trip").await?;
-    let role = role(&app.database, &user, trip).await?.ok_or(Error::NotFound)?;
-    Ok((trip, role))
+    match role(&app.database, &user, trip).await? {
+        None => Err(Error::NotFound),
+        Some(role) if may(role) => Ok(trip),
+        Some(_) => Err(Error::Forbidden),
+    }
 }
 
 /// The id in the route's address under this name. What isn't an id is the id
 /// of nothing.
 pub async fn id_in_path(parts: &mut Parts, app: &Arc<App>, name: &str) -> Result<Uuid, Error> {
+    in_path(parts, app, name).await?.parse().map_err(|_| Error::NotFound)
+}
+
+/// The `{user}` in the route's address. Whether there is such a User is for
+/// the route to find out.
+pub struct UserId(pub String);
+
+impl FromRequestParts<Arc<App>> for UserId {
+    type Rejection = Error;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
+        let id = in_path(parts, app, "user").await?;
+        // The database can't even look for this one.
+        if id.contains('\0') {
+            Err(Error::NotFound)
+        } else {
+            Ok(Self(id))
+        }
+    }
+}
+
+async fn in_path(parts: &mut Parts, app: &Arc<App>, name: &str) -> Result<String, Error> {
     let path = RawPathParams::from_request_parts(parts, app)
         .await
         .map_err(|_| Error::NotFound)?;
     path.iter()
         .find(|(found, _)| *found == name)
-        .and_then(|(_, id)| id.parse().ok())
+        .map(|(_, value)| value.to_owned())
         .ok_or(Error::NotFound)
 }

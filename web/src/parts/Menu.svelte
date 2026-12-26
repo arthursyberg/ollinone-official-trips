@@ -35,7 +35,7 @@
 
 <svelte:window onresize={follow} onscrollcapture={follow} />
 
-<button bind:this={opener} class={button ? "opener" : "bare"} aria-label={label} popovertarget={id}>
+<button type="button" bind:this={opener} class={button ? "opener" : "bare"} aria-label={label} popovertarget={id}>
   {#if button}{@render button()}{:else}<Icon name="more" />{/if}
 </button>
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the buttons in it have both) -->

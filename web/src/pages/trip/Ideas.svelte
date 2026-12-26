@@ -11,7 +11,12 @@
 
 <section class="panel" aria-labelledby="ideas" data-day="">
   <h2 id="ideas" tabindex="-1">Ideas</h2>
-  <Rows items={ideas} day={null} {planner} empty="Keep what you might do here, until you know the day.">
+  <Rows
+    items={ideas}
+    day={null}
+    {planner}
+    empty={planner.allowed ? "Keep what you might do here, until you know the day." : "No ideas yet"}
+  >
     {#snippet row(idea)}
       <div class="idea">
         <div class="what">
@@ -19,19 +24,21 @@
           {#if idea.time}<p class="quiet">{idea.time}</p>{/if}
           {#if idea.note}<p class="quiet note">{idea.note}</p>{/if}
         </div>
-        <div class="actions">
-          <Grip stop={idea} {planner} />
-          <button class="bare" aria-label="Edit {idea.name}" onclick={() => (planner.writing = { stop: idea })}>
-            <Icon name="pen" />
-          </button>
-          <button class="soft" onclick={() => (planner.choosing = idea)}>
-            Add to a day<span class="spoken">: {idea.name}</span>
-          </button>
-        </div>
+        {#if planner.allowed}<div class="actions">
+            <Grip stop={idea} {planner} />
+            <button class="bare" aria-label="Edit {idea.name}" onclick={() => (planner.writing = { stop: idea })}>
+              <Icon name="pen" />
+            </button>
+            <button class="soft" onclick={() => (planner.choosing = idea)}>
+              Add to a day<span class="spoken">: {idea.name}</span>
+            </button>
+          </div>{/if}
       </div>
     {/snippet}
   </Rows>
-  <button class="wide" onclick={() => (planner.writing = { day: null })}>Add an idea</button>
+  {#if planner.allowed}
+    <button class="wide" onclick={() => (planner.writing = { day: null })}>Add an idea</button>
+  {/if}
 </section>
 
 <style>

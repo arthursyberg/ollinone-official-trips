@@ -4,9 +4,10 @@
   import Page from "../parts/Page.svelte";
   import Problem from "../parts/Problem.svelte";
   import type { Params } from "../router.svelte.ts";
-  import { OpenTrip } from "../trip.svelte.ts";
+  import { mayChange, OpenTrip } from "../trip.svelte.ts";
   import NotFound from "./NotFound.svelte";
   import ChangeLook from "./trip/ChangeLook.svelte";
+  import People from "./trip/People.svelte";
   import { tabs } from "./trip/tabs.ts";
 
   let { params }: { params: Params } = $props();
@@ -21,6 +22,7 @@
   );
 
   let choosingLook = $state(false);
+  let showingPeople = $state(false);
 </script>
 
 {#if open.gone || !tab}
@@ -28,14 +30,23 @@
 {:else if trip}
   <Page title={trip.name} look={trip.look} name={trip.name} tabs={links.length > 1 ? links : undefined}>
     {#snippet actions()}
-      <button onclick={() => (choosingLook = true)}>Change the look</button>
+      {#if mayChange(trip)}
+        <button onclick={() => (showingPeople = true)}>{trip.role === "owner" ? "Share" : "Who’s going"}</button>
+        <button onclick={() => (choosingLook = true)}>Change the look</button>
+      {/if}
     {/snippet}
+    {#if open.refused}
+      <Problem>That wasn’t saved, because you can only look at this trip now.</Problem>
+    {/if}
     {#if open.unanswered}
       <Problem retry={open.load}>This may not be the latest, because Trips couldn’t ask for it.</Problem>
     {/if}
     <tab.Screen {trip} {open} />
   </Page>
-  {#if choosingLook}<ChangeLook {trip} {open} bind:shown={choosingLook} />{/if}
+  {#if mayChange(trip)}
+    {#if choosingLook}<ChangeLook {trip} {open} bind:shown={choosingLook} />{/if}
+    {#if showingPeople}<People {trip} {open} bind:shown={showingPeople} />{/if}
+  {/if}
 {:else}
   <Page title="Trip">
     <h1 class="spoken">Trip</h1>

@@ -9,7 +9,7 @@
 
   let { stop, planner }: { stop: Stop; planner: Planner } = $props();
 
-  let buttons: HTMLElement;
+  let buttons = $state<HTMLElement>();
   const up = $derived(planner.canStep(stop, -1));
   const down = $derived(planner.canStep(stop, 1));
 
@@ -18,7 +18,7 @@
     const pressed = event.currentTarget as HTMLButtonElement;
     await planner.step(stop, by);
     await tick();
-    const usable = [...buttons.querySelectorAll<HTMLButtonElement>(":scope > button:not(:disabled)")];
+    const usable = [...(buttons?.querySelectorAll<HTMLButtonElement>(":scope > button:not(:disabled)") ?? [])];
     (usable.includes(pressed) ? pressed : usable[0])?.focus();
   }
 </script>
@@ -32,29 +32,29 @@
     {#if stop.skipped}<p class="mark">Skipped</p>{/if}
     {#if stop.note}<p class="quiet note">{stop.note}</p>{/if}
   </div>
-  <div class="actions" bind:this={buttons}>
-    <Grip {stop} {planner} />
-    {#if !stop.time}
-      <button class="bare" aria-label="Move {stop.name} up" disabled={!up} onclick={(event) => step(event, -1)}>
-        <Icon name="up" />
-      </button>
-      <button class="bare" aria-label="Move {stop.name} down" disabled={!down} onclick={(event) => step(event, 1)}>
-        <Icon name="down" />
-      </button>
-    {/if}
-    <Menu label="More for {stop.name}">
-      <button onclick={() => (planner.writing = { stop })}>Edit</button>
-      {#if stop.time && up}<button onclick={(event) => step(event, -1)}>Move up</button>{/if}
-      {#if stop.time && down}<button onclick={(event) => step(event, 1)}>Move down</button>{/if}
-      {#if planner.open.trip!.days.length > 1}
-        <button onclick={() => (planner.choosing = stop)}>Move to another day</button>
+  {#if planner.allowed}<div class="actions" bind:this={buttons}>
+      <Grip {stop} {planner} />
+      {#if !stop.time}
+        <button class="bare" aria-label="Move {stop.name} up" disabled={!up} onclick={(event) => step(event, -1)}>
+          <Icon name="up" />
+        </button>
+        <button class="bare" aria-label="Move {stop.name} down" disabled={!down} onclick={(event) => step(event, 1)}>
+          <Icon name="down" />
+        </button>
       {/if}
-      <button onclick={() => planner.send(stop, null)}>Move to Ideas</button>
-      <button onclick={() => planner.skip(stop, !stop.skipped)}>
-        {stop.skipped ? "Mark as not skipped" : "Mark as skipped"}
-      </button>
-    </Menu>
-  </div>
+      <Menu label="More for {stop.name}">
+        <button onclick={() => (planner.writing = { stop })}>Edit</button>
+        {#if stop.time && up}<button onclick={(event) => step(event, -1)}>Move up</button>{/if}
+        {#if stop.time && down}<button onclick={(event) => step(event, 1)}>Move down</button>{/if}
+        {#if planner.open.trip!.days.length > 1}
+          <button onclick={() => (planner.choosing = stop)}>Move to another day</button>
+        {/if}
+        <button onclick={() => planner.send(stop, null)}>Move to Ideas</button>
+        <button onclick={() => planner.skip(stop, !stop.skipped)}>
+          {stop.skipped ? "Mark as not skipped" : "Mark as skipped"}
+        </button>
+      </Menu>
+    </div>{/if}
 </div>
 
 <style>

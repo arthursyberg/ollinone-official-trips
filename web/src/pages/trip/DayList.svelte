@@ -1,6 +1,7 @@
 <!-- The Days of a Trip side by side, to jump to one or add one, and when it starts. -->
 <script lang="ts">
   import { short } from "../../dates.svelte.ts";
+  import { mayChange } from "../../trip.svelte.ts";
   import type { TabProps } from "./tabs.ts";
   import StartDate from "./StartDate.svelte";
 
@@ -11,9 +12,11 @@
 
 <div>
   {#if !trip.startsOn}<p class="quiet">No dates yet</p>{/if}
-  <button class="soft wide" onclick={() => (moving = true)}>
-    {trip.startsOn ? "Move the trip" : "Set the start date"}
-  </button>
+  {#if mayChange(trip)}
+    <button class="soft wide" onclick={() => (moving = true)}>
+      {trip.startsOn ? "Move the trip" : "Set the start date"}
+    </button>
+  {/if}
   <nav aria-label="Days">
     <ol>
       {#each trip.days as day (day.id)}
@@ -26,10 +29,10 @@
       {/each}
     </ol>
   </nav>
-  <button class="outline wide" onclick={onadd}>Add a day</button>
+  {#if mayChange(trip)}<button class="outline wide" onclick={onadd}>Add a day</button>{/if}
 </div>
 
-{#if moving}<StartDate {trip} {open} bind:shown={moving} />{/if}
+{#if moving && mayChange(trip)}<StartDate {trip} {open} bind:shown={moving} />{/if}
 
 <style>
   p {

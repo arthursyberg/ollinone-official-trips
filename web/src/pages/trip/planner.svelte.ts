@@ -1,6 +1,6 @@
 import { tick } from "svelte";
 import { Attempt } from "../../attempt.svelte.ts";
-import type { OpenTrip, Stop } from "../../trip.svelte.ts";
+import { mayChange, type OpenTrip, type Stop } from "../../trip.svelte.ts";
 
 /** A Day by its id, or `null` for the Ideas. */
 type DayId = string | null;
@@ -38,6 +38,11 @@ export class Planner {
   constructor(open: OpenTrip, changing: Attempt) {
     this.open = open;
     this.changing = changing;
+  }
+
+  /** Whether the User may change the plan. Leave out every control that they can't use. */
+  get allowed(): boolean {
+    return mayChange(this.open.trip!);
   }
 
   #items(day: DayId): Stop[] {

@@ -3,63 +3,139 @@ import { readdirSync, readFileSync } from "node:fs";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { expect, test } from "./harness/index.ts";
 
-/**
- * Every kind of person against every route, by the status they get. A new
- * route needs a line here, and a new kind of person a column. For routes about
- * a Trip, `user` has no access to it.
- */
-type Person = "stranger" | "user" | "owner";
-type Row = Record<Person, number> & { body?: unknown };
+type Role = "editor" | "viewer";
+/** Every kind of person, by what the Owner did about them. `stranger` has no session, and `owner` is the Owner. */
+const people = {
+  stranger: undefined,
+  "User without access": async () => {},
+  "removed user": async (share) => {
+    await share("editor", true);
+    await share(null);
+  },
+  Viewer: (share) => share("viewer", false),
+  "Viewer who is a Traveler": (share) => share("viewer", true),
+  Editor: (share) => share("editor", false),
+  owner: undefined,
+} satisfies Record<
+  string,
+  ((share: (role: Role | null, traveling?: boolean) => Promise<void>) => Promise<void>) | undefined
+>;
+type Person = keyof typeof people;
 
+/** The status each of them gets, and what they send. */
+type Row = Record<Person, number> & { body?: unknown };
+const all = (status: number, body?: unknown): Row => ({
+  stranger: status,
+  "User without access": status,
+  "removed user": status,
+  Viewer: status,
+  "Viewer who is a Traveler": status,
+  Editor: status,
+  owner: status,
+  body,
+});
+/** For everyone who is signed in, whatever they may do with a Trip. */
+const signedIn = (status: number, body?: unknown): Row => ({ ...all(status, body), stranger: 401 });
+/** For everyone who can see the Trip. To the rest, it doesn't exist. */
+const toSee = (status: number, body?: unknown): Row => ({
+  ...signedIn(status, body),
+  "User without access": 404,
+  "removed user": 404,
+});
+/** For the Owner and Editors. */
+const toChange = (status: number, body?: unknown): Row => ({
+  ...toSee(status, body),
+  Viewer: 403,
+  "Viewer who is a Traveler": 403,
+});
+/** For the Owner only. */
+const toShare = (status: number, body?: unknown): Row => ({ ...toChange(status, body), Editor: 403 });
+
+/**
+ * Every route, by who gets what from it. A new one needs a line here: who it
+ * is for, the status they get, and what they send. `{ ...toSee(200), Viewer: 403 }`
+ * is for a rule of its own.
+ */
 const routes: Record<string, Row> = {
-  "GET /api/me": { stranger: 401, user: 200, owner: 200 },
-  "GET /api/trips": { stranger: 401, user: 200, owner: 200 },
-  "POST /api/trips": { stranger: 401, user: 201, owner: 201, body: { name: "Bath" } },
-  "GET /api/trips/{trip}": { stranger: 401, user: 404, owner: 200 },
-  "PUT /api/trips/{trip}/start": { stranger: 401, user: 404, owner: 204, body: { startsOn: "2026-09-12" } },
-  "PATCH /api/trips/{trip}/look": { stranger: 401, user: 404, owner: 204, body: { colors: "plum" } },
-  "POST /api/trips/{trip}/days": { stranger: 401, user: 404, owner: 201, body: { before: null } },
-  "DELETE /api/trips/{trip}/days/{day}": { stranger: 401, user: 404, owner: 204 },
-  "POST /api/trips/{trip}/stops": { stranger: 401, user: 404, owner: 201, body: { day: null, name: "Lunch" } },
-  "PATCH /api/trips/{trip}/stops/{stop}": { stranger: 401, user: 404, owner: 204, body: { name: "Lunch" } },
-  "PUT /api/trips/{trip}/stops/{stop}/place": { stranger: 401, user: 404, owner: 204, body: { day: null } },
+  "GET /api/me": signedIn(200),
+  "GET /api/trips": signedIn(200),
+  "POST /api/trips": signedIn(201, { name: "Bath" }),
+  "GET /api/trips/{trip}": toSee(200),
+  "PUT /api/trips/{trip}/start": toChange(204, { startsOn: "2026-09-12" }),
+  "PATCH /api/trips/{trip}/look": toChange(204, { colors: "plum" }),
+  "POST /api/trips/{trip}/days": toChange(201, { before: null }),
+  "DELETE /api/trips/{trip}/days/{day}": toChange(204),
+  "GET /api/trips/{trip}/people": toChange(200),
+  "PUT /api/trips/{trip}/people/{user}": toShare(204, { role: "editor" }),
+  "DELETE /api/trips/{trip}/people/{user}": toShare(204),
+  "PUT /api/trips/{trip}/everyone": toShare(204, { everyone: true }),
+  "PUT /api/trips/{trip}/travelers/{user}": toChange(204, { traveling: true }),
+  "POST /api/trips/{trip}/stops": toChange(201, { day: null, name: "Lunch" }),
+  "PATCH /api/trips/{trip}/stops/{stop}": toChange(204, { name: "Lunch" }),
+  "PUT /api/trips/{trip}/stops/{stop}/place": toChange(204, { day: null, before: null }),
 };
 
 /** Routes anyone on the internet reaches. The spec has the whole list. */
 const open: Record<string, Row> = {
-  "GET /healthz": { stranger: 200, user: 200, owner: 200 },
-  "GET /signed-out": { stranger: 200, user: 200, owner: 200 },
-  "GET /auth/sign-in": { stranger: 303, user: 303, owner: 303 },
-  "GET /auth/callback": { stranger: 303, user: 303, owner: 303 },
-  "POST /auth/sign-out": { stranger: 200, user: 200, owner: 200, body: { everywhere: false } },
-  "POST /ollinone/notices": { stranger: 401, user: 401, owner: 401, body: {} },
+  "GET /healthz": all(200),
+  "GET /signed-out": all(200),
+  "GET /auth/sign-in": all(303),
+  "GET /auth/callback": all(303),
+  "POST /auth/sign-out": all(200, { everywhere: false }),
+  "POST /ollinone/notices": all(401, {}),
 };
+
+/** A Trip of its own for each person, so that nobody finds what another left. */
+async function prepare(owner: APIRequestContext, june: string) {
+  const { id: trip } = await (await owner.post("/api/trips", { data: { name: "Maine", days: 2 } })).json();
+  const at = `/api/trips/${trip}`;
+  const share = async (user: string, role: Role | null, traveling = false) => {
+    const answers = [
+      role ? await owner.put(`${at}/people/${user}`, { data: { role } }) : await owner.delete(`${at}/people/${user}`),
+    ];
+    if (traveling) answers.push(await owner.put(`${at}/travelers/${user}`, { data: { traveling } }));
+    expect(answers.map((answer) => answer.status())).toEqual(answers.map(() => 204));
+  };
+  await share(june, "viewer");
+  const { days } = await (await owner.get(at)).json();
+  const { id: stop } = await (
+    await owner.post(`${at}/stops`, { data: { day: days[0].id, name: "Lighthouse" } })
+  ).json();
+  // What a route's address names, besides the Trip.
+  const ids: Record<string, string> = { "{day}": days[0].id, "{stop}": stop, "{user}": june };
+  return { trip, share, ids };
+}
 
 for (const [route, { body, ...statuses }] of Object.entries({ ...routes, ...open })) {
   const [method, path] = route.split(" ") as [string, string];
   test(`who gets what from ${route}`, async ({ stranger, signIn }) => {
-    const [user, owner] = [(await signIn("ana")).api, (await signIn("ben")).api];
-    const people: Record<Person, APIRequestContext> = { stranger, user, owner };
-    const { id: trip } = await (await owner.post("/api/trips", { data: { name: "Maine", days: 2 } })).json();
-    const { days } = await (await owner.get(`/api/trips/${trip}`)).json();
-    const planned = { data: { day: days[0].id, name: "Lighthouse" } };
-    const { id: stop } = await (await owner.post(`/api/trips/${trip}/stops`, planned)).json();
-    const ask = (api: APIRequestContext, trip: string, body: unknown) => {
-      const real = path.replace("{trip}", trip).replace("{day}", days[0].id).replace("{stop}", stop);
-      return api.fetch(real, { method, data: body, maxRedirects: 0 });
-    };
-    // The Owner comes last, as they may change what the others ask for.
-    for (const [person, api] of Object.entries(people)) {
-      const response = await ask(api, trip, body);
+    const [owner, june] = [(await signIn("nora")).api, await signIn("june")];
+    for (const [person, become] of Object.entries(people)) {
+      const { trip, share, ids } = await prepare(owner, june.id);
+      let api = person === "owner" ? owner : stranger;
+      if (become) {
+        // A new one each time, because some routes sign them out.
+        const user = await signIn("theo");
+        await become((role, traveling) => share(user.id, role, traveling));
+        api = user.api;
+      }
+      const ask = (trip: string, body: unknown) => {
+        const real = path.replace("{trip}", trip).replace(/{\w+}/g, (name) => ids[name]!);
+        return api.fetch(real, { method, data: body, maxRedirects: 0 });
+      };
+      const response = await ask(trip, body);
       expect(response.status(), person).toBe(statuses[person as Person]);
       if (response.status() === 401 && path.startsWith("/api/")) {
         expect(await response.json(), person).toEqual({ error: "signed_out" });
       }
+      if (response.status() === 403) {
+        expect(await response.json(), person).toEqual({ error: "forbidden" });
+      }
       if (response.status() === 404) {
         // Exactly like a Trip that doesn't exist, whatever else is wrong with the request.
-        const nothing = await answer(await ask(api, randomUUID(), body));
+        const nothing = await answer(await ask(randomUUID(), body));
         expect(await answer(response), person).toEqual(nothing);
-        expect(await answer(await ask(api, trip, "nonsense")), person).toEqual(nothing);
+        expect(await answer(await ask(trip, "nonsense")), person).toEqual(nothing);
       }
     }
   });

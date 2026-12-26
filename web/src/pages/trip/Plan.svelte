@@ -68,14 +68,14 @@
   <p class="held" style:left="{planner.held.x}px" style:top="{planner.held.y}px">{planner.held.stop.name}</p>
 {/if}
 
-{#if writing}
+{#if writing && planner.allowed}
   {#if "stop" in writing}
     <StopForm {planner} stop={writing.stop} day={planner.dayOf(writing.stop)} />
   {:else}
     <StopForm {planner} day={writing.day} />
   {/if}
 {/if}
-{#if planner.choosing}<ChooseDay {planner} stop={planner.choosing} />{/if}
+{#if planner.choosing && planner.allowed}<ChooseDay {planner} stop={planner.choosing} />{/if}
 
 <style>
   /* In sight wherever the page is scrolled to. */
