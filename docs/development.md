@@ -19,7 +19,7 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 - `src/`: the server. `app.rs` says which routes need a session, `guard.rs` enforces it, and `routes/` has one module for each group of routes.
 - `migrations/`: the database, in SQL. They run at start, before the first answer.
-- `web/`: the pages. `App.svelte` lists them, and `parts/` holds what they share.
+- `web/`: the pages. `App.svelte` lists them, `parts/` holds what they share, and `test/` has pages that only a test build includes.
 - `test/`: the tests. `test/harness/` starts Trips and plays the Hub, and `test/seam2/` runs it on a real one.
 - `apps/trips/`: the App Package.
 
@@ -31,7 +31,22 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **The time.** Ask `app.clock.now()`, and bind it in queries: never `now()` in SQL, or tests can't move it.
 
-**A page.** Write it in `web/src/pages/`, give it a `<svelte:head><title>`, and add it to `pages` in `web/src/App.svelte`. A pattern such as `/trips/:trip` passes `params.trip`. Ask the server through `api()` in `web/src/api.ts`. The content security policy in `src/guard.rs` allows no `style="..."` in markup; use classes, or `style:name={value}`.
+**A page.** Write it in `web/src/pages/`, in a `<Page title="...">` from `web/src/parts/`, and add it to `pages` in `web/src/App.svelte`. A pattern such as `/trips/:trip` passes `params.trip`. Ask the server through `api()` in `web/src/api.ts`. The content security policy in `src/guard.rs` allows no `style="..."` in markup; use classes, or `style:name={value}`.
+
+**How a page looks.** Every screen is made of the same parts, and `web/src/test/Parts.svelte` shows how to use all of them:
+
+| For | Use |
+|---|---|
+| The bar on top, a Trip's name, buttons and tabs, in its Look | `<Page title look name photos actions tabs>` |
+| A name in giant letters | `<Lettering>` in a heading, as large as its `font-size` |
+| A Trip or Postcard as a card | `<Greetings>` in `<ul class="greetings">` |
+| One of the 10 backgrounds | `<Background>`, as the first thing in a box with `position: relative` |
+| Forms | `<Field>`, `<Choices>`, `<label class="check">` |
+| Something over the page | `<Dialog>`, `<Menu>` |
+| Nothing there yet, or something wrong | `<Loading>`, `<Empty>`, `<Problem>` |
+| Buttons, panels, cards, rows and the rest | the classes in `web/src/app.css` |
+
+Take colors only from the variables in `web/src/looks.css`, so that a page works in all 8 color sets. `data-colors="plum"` on an element makes everything in it wear that set. On top of a background goes only lettering, or something with a color of its own behind it.
 
 **A test.** Import `test` and `expect` from `test/harness/index.ts`, whose fixtures give each test a Trips of its own:
 
@@ -45,7 +60,7 @@ test("what a User sees", async ({ signIn, open, clock, hub }) => {
 });
 ```
 
-`open` fails the test if the page asks any other address for anything. Every new page gets a `fitsEveryScreen` test, and its main task one with touch alone and one with the keyboard alone, as in `test/screens.spec.ts`.
+`open` fails the test if the page asks any other address for anything. `test/harness/pictures.ts` tells which colors and fonts a part of a page is really drawn with. Every new page gets a `fitsEveryScreen` test, and its main task one with touch alone and one with the keyboard alone, as in `test/screens.spec.ts`.
 
 ## Releasing
 
