@@ -50,6 +50,12 @@ const toChange = (status: number, body?: unknown): Row => ({
 });
 /** For the Owner only. */
 const toShare = (status: number, body?: unknown): Row => ({ ...toChange(status, body), Editor: 403 });
+/** For the Owner of a deleted Trip only. To the rest, it doesn't exist. */
+const toBringBack = (status: number, body?: unknown): Row => ({
+  ...all(404, body),
+  stranger: 401,
+  owner: status,
+});
 
 /**
  * Every route, by who gets what from it. A new one needs a line here: who it
@@ -61,6 +67,9 @@ const routes: Record<string, Row> = {
   "GET /api/trips": signedIn(200),
   "POST /api/trips": signedIn(201, { name: "Bath" }),
   "GET /api/trips/{trip}": toSee(200),
+  "DELETE /api/trips/{trip}": toShare(204),
+  "GET /api/recently-deleted": signedIn(200),
+  "POST /api/recently-deleted/{trip}/restore": toBringBack(204),
   "PUT /api/trips/{trip}/start": toChange(204, { startsOn: "2026-09-12" }),
   "PATCH /api/trips/{trip}/look": toChange(204, { colors: "plum" }),
   "POST /api/trips/{trip}/days": toChange(201, { before: null }),
@@ -121,6 +130,9 @@ for (const [route, { body, ...statuses }] of Object.entries({ ...routes, ...open
         await become((role, traveling) => share(user.id, role, traveling));
         api = user.api;
       }
+      if (path.startsWith("/api/recently-deleted/")) {
+        expect((await owner.delete(`/api/trips/${trip}`)).status()).toBe(204);
+      }
       const ask = (trip: string, body: unknown) => {
         const real = path.replace("{trip}", trip).replace(/{\w+}/g, (name) => ids[name]!);
         return api.fetch(real, { method, data: body, maxRedirects: 0 });
@@ -152,7 +164,7 @@ async function answer(response: APIResponse) {
 test("every route of the server has a line here", () => {
   const folder = new URL("../src/routes/", import.meta.url);
   const written = readdirSync(folder)
-    .filter((file) => file !== "test_clock.rs")
+    .filter((file) => !file.startsWith("test_"))
     .flatMap((file) => [...routesIn(readFileSync(new URL(file, folder), "utf8"))]);
   expect(written.length).toBeGreaterThan(5);
   expect(Object.keys({ ...routes, ...open }).sort()).toEqual(written.sort());

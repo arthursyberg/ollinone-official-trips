@@ -9,7 +9,7 @@ You need Rust, Node.js 22 or later and Docker. Go is only for the App Package ch
 | Install | `npm ci && npx playwright install chromium` |
 | Tests, quick | `npm test` builds Trips with Cargo and Vite and runs that binary. `npx playwright test sign-in` runs one file, and `-g "two tabs"` one test |
 | Tests, as in CI | `npm run test:image` builds the image and runs every test against its container, in the Hub's sandbox |
-| Formats, types and lints | `npm run format`, then `npm run check` and `cargo clippy --features test-clock -- -D warnings` |
+| Formats, types and lints | `npm run format`, then `npm run check`, `cargo fmt --all --check` and `cargo clippy --features test-clock -- -D warnings` |
 | App Package check | `scripts/check-package.sh` |
 | Tests on a real Hub | `scripts/seam2.sh` clones OllinOne and installs Trips on it. `-run TestName` runs one |
 
@@ -18,6 +18,7 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 ## Layout
 
 - `src/`: the server. `app.rs` says which routes need a session, `guard.rs` enforces it, and `routes/` has one module for each group of routes.
+- `towns/`: the list of Towns and how one is found, as a crate of its own, so that its slow build runs again only when it changes.
 - `migrations/`: the database, in SQL. They run at start, before the first answer.
 - `web/`: the pages. `App.svelte` lists them, `parts/` holds what they share, and `test/` has pages that only a test build includes.
 - `test/`: the tests. `test/harness/` starts Trips and plays the Hub, and `test/seam2/` runs it on a real one.
@@ -27,13 +28,17 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **A route.** Write it in a module in `src/routes/`, and merge its `routes()` into `signed_in` in `src/app.rs`. Take `SignedIn(user)` to know who asks. `?` turns any failure into a 500 that tells the browser nothing; return an `Error` for a refusal. Take what the page sends as `Body<T>` from `src/input.rs`. Put its path under `/api/`, or a browser without a session gets a redirect and not a 401. Then add its line to `test/permissions.spec.ts`, which fails until you do.
 
-**A route about a Trip.** Its address starts with `/api/trips/{trip}`, and its first argument is `ToSee(trip)`, `ToChange(trip)` (Owner and Editors) or `ToShare(trip)` (Owner only) from `src/access.rs`. That is the one place that knows what a User may do with a Trip: whoever may not see it gets the 404 of a Trip that doesn't exist, and whoever may only see it a 403, whatever else is wrong with the request. A query about several Trips or Users joins the view `trip_people`, which has a row for everyone who can see a Trip. After anything that takes access away, end their being a Traveler too, as `src/routes/people.rs` does.
+**A route about a Trip.** Its address starts with `/api/trips/{trip}`, and its first argument is `ToSee(trip)`, `ToChange(trip)` (Owner and Editors) or `ToShare(trip)` (Owner only) from `src/access.rs`. That is the one place that knows what a User may do with a Trip: whoever may not see it gets the 404 of a Trip that doesn't exist, and whoever may only see it a 403, whatever else is wrong with the request. To a deleted Trip nobody has a role, so it needs no thought elsewhere. A query about several Trips or Users joins the view `trip_people`, which has a row for everyone who can see a Trip. After anything that takes access away, end their being a Traveler too, as `src/routes/people.rs` does.
 
-**Its line in the permission tests.** `"PUT /api/trips/{trip}/start": toChange(204, { startsOn: "2026-09-12" })` says who the route is for, the status they get and what they send. There are `signedIn`, `toSee`, `toChange` and `toShare`, and `{ ...toSee(200), Viewer: 403 }` makes an exception. What else the address names, such as `{day}` or `{stop}`, gets a real one in `prepare`.
+**Its line in the permission tests.** `"PUT /api/trips/{trip}/start": toChange(204, { startsOn: "2026-09-12" })` says who the route is for, the status they get and what they send. There are `signedIn`, `toSee`, `toChange`, `toShare` and `toBringBack`, and `{ ...toSee(200), Viewer: 403 }` makes an exception. What else the address names, such as `{day}` or `{stop}`, gets a real one in `prepare`.
 
 **Something on a Day.** Everything on a Day is in one order, which only `src/order.rs` sets: it moves one thing at a time, and keeps what has a time in order of time. In `web/src/pages/trip/`, `planner.svelte.ts` moves things for the page, and `Rows.svelte` draws the order of a Day and of the Ideas.
 
-**A table.** Add `migrations/000N_what.sql`, and never change one that has been released. What a User alone owns references `users` with `ON DELETE CASCADE`, so that User Deletion erases it. Raise `dataVersion` in `apps/trips/ollinone.yaml` when a migration changes the shape of data that a release has written.
+**A table.** Add `migrations/000N_what.sql`, and never change one that has been released. What belongs to a Trip references `trips`, or something else in it, with `ON DELETE CASCADE`, so that it goes with the Trip. What a User alone owns references `users` the same way, so that User Deletion erases it; what stays without them, such as a Journal entry, has `ON DELETE SET NULL`. Add one to `fullTrip` in `test/harness/index.ts`, and the tests of deleting a Trip and of User Deletion cover it. Raise `dataVersion` in `apps/trips/ollinone.yaml` when a migration changes the shape of data that a release has written.
+
+**A file.** Write it into `files::folder(&app, trip)` from `src/files.rs`, and it goes with the Trip: whatever erases a Trip erases every folder without one afterwards, and so do the start and each hour, in case something got in between. Upload one in `fullTrip` too, where a stand-in from `src/routes/test_files.rs` is the only file so far.
+
+**Something with an address or a Town.** Store `address text` and `town integer`, as `stops` does, and use `Town` and `address()` from `src/town.rs`. In a form, `<AddressAndTown>` asks for both. While its `town` is `undefined`, leave the Town out when saving, and work it out on the server as `src/routes/stops.rs` does. `<AddressLink>` opens an address in a map. Add what you store to `town::of`, whose Towns make a guess prefer what is near them. `towns::nearest(lat, lon)` gives the Town of a place.
 
 **The time.** Ask `app.clock.now()`, and bind it in queries: never `now()` in SQL, or tests can't move it.
 
@@ -69,6 +74,12 @@ test("what a User sees", async ({ signIn, open, clock, hub }) => {
 ```
 
 `open` fails the test if the page asks any other address for anything. `test/harness/pictures.ts` tells which colors and fonts a part of a page is really drawn with. Every new page gets a `fitsEveryScreen` test, and its main task one with touch alone and one with the keyboard alone, as in `test/screens.spec.ts`.
+
+## The list of Towns
+
+`towns/data/` holds about 321,000 Towns and 31,000 starts of postcodes, made from GeoNames by `scripts/update-towns.mjs`. Builds and tests use only these files. To update them, run the script (it downloads about 670 MB) and commit what it writes. A Town that was once in the list stays in it, because the database keeps only its id. `towns/build.rs` packs them into the binary, where they are searched in place, so only the parts in use take memory.
+
+`test/addresses.tsv` holds addresses and their Towns, and a test fails if fewer are found than before. Raise its number when the matching gets better, and never lower it. Change the matching in `towns/src/address.rs` for a kind of address, never for one in the table, and try it on addresses that were never tried before.
 
 ## Releasing
 

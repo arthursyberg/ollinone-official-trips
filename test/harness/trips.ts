@@ -82,6 +82,15 @@ export class Trips {
     return running.exitCode;
   }
 
+  /** Ends it from one moment to the next, as a power cut does to it. */
+  async kill() {
+    const running = this.#process!;
+    const ended = once(running, "exit");
+    if (this.#image) execFileSync("docker", ["kill", this.name], { stdio: "ignore" });
+    else running.kill("SIGKILL");
+    await ended;
+  }
+
   /** Removes it with its data. */
   async remove() {
     if (this.#image) {

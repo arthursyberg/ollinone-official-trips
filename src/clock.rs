@@ -7,6 +7,8 @@ use chrono::{DateTime, Utc};
 pub struct Clock {
     #[cfg(feature = "test-clock")]
     fixed: std::sync::RwLock<Option<DateTime<Utc>>>,
+    #[cfg(feature = "test-clock")]
+    moved: tokio::sync::Notify,
 }
 
 impl Clock {
@@ -22,5 +24,14 @@ impl Clock {
     #[cfg(feature = "test-clock")]
     pub fn set(&self, now: DateTime<Utc>) {
         *self.fixed.write().unwrap() = Some(now);
+        self.moved.notify_one();
+    }
+
+    /// Waits until a test moves the clock, for the one job that sleeps by it.
+    pub async fn moved(&self) {
+        #[cfg(feature = "test-clock")]
+        self.moved.notified().await;
+        #[cfg(not(feature = "test-clock"))]
+        std::future::pending::<()>().await;
     }
 }

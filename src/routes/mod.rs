@@ -4,6 +4,7 @@
 
 pub mod auth;
 pub mod days;
+pub mod deleted;
 pub mod health;
 pub mod me;
 pub mod notices;
@@ -12,5 +13,7 @@ pub mod people;
 pub mod stops;
 #[cfg(feature = "test-clock")]
 pub mod test_clock;
+#[cfg(feature = "test-clock")]
+pub mod test_files;
 pub mod towns;
 pub mod trips;
