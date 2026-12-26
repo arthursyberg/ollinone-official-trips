@@ -47,7 +47,7 @@ interface Fixtures {
    * address. The tests of erasing use it, so what is new in a Trip goes here.
    */
   fullTrip: (owner: Person, name?: string) => Promise<string>;
-  /** File storage, until an upload of its own can fill it: `add` keeps a file for the Trip at this address. */
+  /** File storage: `add` leaves a file for the Trip at this address that nothing in it has, as a crash may. */
   files: { add(trip: string): Promise<void>; count(): Promise<number> };
   /** For `clock`: the browsers `open` opened. */
   browsers: BrowserContext[];
@@ -71,12 +71,12 @@ export const test = base.extend<Fixtures>({
 
   browsers: async ({}, use) => use([]),
 
-  fullTrip: async ({ files }, use) => {
+  fullTrip: async ({}, use) => {
     await use(async (owner, name = "Maine") => {
-      const ask = async (method: "get" | "post", path: string, data?: unknown) => {
+      const ask = async (method: "get" | "post" | "put", path: string, data?: unknown) => {
         const response = await owner.api[method](path, { data });
         if (!response.ok()) throw new Error(`${method} ${path}: ${response.status()}`);
-        return response.json();
+        return response.status() === 204 ? undefined : response.json();
       };
       const { id } = await ask("post", "/api/trips", { name, days: 3, startsOn: "2026-09-12" });
       const trip = `/api/trips/${id}`;
@@ -88,7 +88,19 @@ export const test = base.extend<Fixtures>({
         address: "45 Main St, Stonington, ME 04681",
       });
       await ask("post", `${trip}/stops`, { day: null, name: "Whale watching", address: "", town: 4979975 });
-      await files.add(trip);
+      await ask("put", `${trip}/travelers/${owner.id}`, { traveling: true });
+      const booking = await ask("post", `${trip}/bookings`, {
+        kind: "stay",
+        name: "Harbor inn",
+        startsOn: "2026-09-12",
+        startTime: "15:00",
+        endsOn: "2026-09-14",
+        endTime: "10:00",
+        address: "18 Main St, Stonington, ME 04681",
+        confirmation: "HB4419",
+        travelers: [owner.id],
+      });
+      await ask("post", `${trip}/bookings/${booking.id}/files?name=Confirmation.pdf`, Buffer.from("%PDF-1.7 a room"));
       return trip;
     });
   },

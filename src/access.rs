@@ -1,7 +1,7 @@
 //! The one place that answers "what may this User do with this Trip?". Every
-//! route with `{trip}` in its address takes [`ToSee`], [`ToChange`] or
-//! [`ToShare`], as its first argument, and what isn't a request to a Trip's own
-//! address asks [`role`]. To a deleted Trip nobody is anything, and only
+//! route with `{trip}` in its address takes [`ToSee`], [`ToSeePrivate`],
+//! [`ToChange`] or [`ToShare`], as its first argument, and what isn't a request
+//! to a Trip's own address asks [`part`]. To a deleted Trip nobody is anything, and only
 //! [`ToBringBack`] finds it. A query about several Trips or Users joins the view
 //! `trip_people`, which says who has which role.
 //!
@@ -16,7 +16,7 @@ use axum::{
     http::request::Parts,
 };
 use serde::Serialize;
-use sqlx::PgPool;
+use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
 
 use crate::{app::App, erasing::KEPT, error::Error, guard::SignedIn, users::User};
@@ -31,18 +31,31 @@ pub enum Role {
     Viewer,
 }
 
-impl Role {
+/// A User's part in a Trip: their role, and whether they are a Traveler.
+#[derive(Clone, Copy, Serialize, FromRow)]
+pub struct Part {
+    pub role: Role,
+    pub traveling: bool,
+}
+
+impl Part {
     fn may_change(self) -> bool {
-        matches!(self, Self::Owner | Self::Editor)
+        matches!(self.role, Role::Owner | Role::Editor)
     }
 
     fn may_share(self) -> bool {
-        self == Self::Owner
+        self.role == Role::Owner
+    }
+
+    /// Whether they get the confirmation numbers and files of Bookings, and
+    /// whom each is for.
+    pub fn may_see_private(self) -> bool {
+        self.may_change() || self.traveling
     }
 }
 
-pub async fn role(database: &PgPool, user: &User, trip: Uuid) -> sqlx::Result<Option<Role>> {
-    sqlx::query_scalar("SELECT role FROM trip_people WHERE trip_id = $1 AND user_id = $2")
+pub async fn part(database: &PgPool, user: &User, trip: Uuid) -> sqlx::Result<Option<Part>> {
+    sqlx::query_as("SELECT role, traveling FROM trip_people WHERE trip_id = $1 AND user_id = $2")
         .bind(trip)
         .bind(&user.id)
         .fetch_optional(database)
@@ -51,6 +64,10 @@ pub async fn role(database: &PgPool, user: &User, trip: Uuid) -> sqlx::Result<Op
 
 /// The Trip in the route's address, which this User may look at.
 pub struct ToSee(pub Uuid);
+
+/// The Trip in the route's address, whose confirmation numbers and Booking
+/// files this User may see.
+pub struct ToSeePrivate(pub Uuid);
 
 /// The Trip in the route's address, whose plan this User may change.
 pub struct ToChange(pub Uuid);
@@ -66,11 +83,19 @@ impl FromRequestParts<Arc<App>> for ToSee {
     }
 }
 
+impl FromRequestParts<Arc<App>> for ToSeePrivate {
+    type Rejection = Error;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
+        trip_for(parts, app, Part::may_see_private).await.map(Self)
+    }
+}
+
 impl FromRequestParts<Arc<App>> for ToChange {
     type Rejection = Error;
 
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
-        trip_for(parts, app, Role::may_change).await.map(Self)
+        trip_for(parts, app, Part::may_change).await.map(Self)
     }
 }
 
@@ -78,7 +103,7 @@ impl FromRequestParts<Arc<App>> for ToShare {
     type Rejection = Error;
 
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
-        trip_for(parts, app, Role::may_share).await.map(Self)
+        trip_for(parts, app, Part::may_share).await.map(Self)
     }
 }
 
@@ -103,12 +128,12 @@ impl FromRequestParts<Arc<App>> for ToBringBack {
     }
 }
 
-async fn trip_for(parts: &mut Parts, app: &Arc<App>, may: fn(Role) -> bool) -> Result<Uuid, Error> {
+async fn trip_for(parts: &mut Parts, app: &Arc<App>, may: fn(Part) -> bool) -> Result<Uuid, Error> {
     let SignedIn(user) = SignedIn::from_request_parts(parts, app).await?;
     let trip = id_in_path(parts, app, "trip").await?;
-    match role(&app.database, &user, trip).await? {
+    match part(&app.database, &user, trip).await? {
         None => Err(Error::NotFound),
-        Some(role) if may(role) => Ok(trip),
+        Some(part) if may(part) => Ok(trip),
         Some(_) => Err(Error::Forbidden),
     }
 }

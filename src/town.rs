@@ -9,7 +9,7 @@ use crate::{error::Error, input};
 
 const LONGEST_ADDRESS: usize = 300;
 
-/// A Town that a Stop is in. Pages send its id, and get all there is to know.
+/// A Town that a Stop or Booking is in. Pages send its id, and get all there is to know.
 #[derive(Clone, Copy, sqlx::Type)]
 #[sqlx(transparent)]
 pub struct Town(i32);
@@ -33,6 +33,13 @@ impl<'de> Deserialize<'de> for Town {
     }
 }
 
+impl Town {
+    /// The name of its time zone, such as `America/New_York`.
+    pub fn zone(self) -> Option<&'static str> {
+        towns::town(self.0 as u32).map(|town| town.zone)
+    }
+}
+
 /// An address as someone wrote it, or an empty one.
 pub fn address(text: &str) -> Result<String, Error> {
     input::text(text, LONGEST_ADDRESS)
@@ -48,9 +55,15 @@ pub async fn guess(database: &PgPool, trip: Uuid, address: &str) -> Result<towns
 
 /// The ids of the Towns a Trip goes to.
 pub async fn of(database: &PgPool, trip: Uuid) -> Result<Vec<u32>, Error> {
-    let towns: Vec<i32> = sqlx::query_scalar("SELECT DISTINCT town FROM stops WHERE trip_id = $1 AND town IS NOT NULL")
-        .bind(trip)
-        .fetch_all(database)
-        .await?;
+    let towns: Vec<i32> = sqlx::query_scalar(
+        "SELECT town FROM (
+             SELECT town FROM stops WHERE trip_id = $1
+             UNION SELECT town FROM bookings WHERE trip_id = $1
+             UNION SELECT end_town FROM bookings WHERE trip_id = $1
+         ) AS towns WHERE town IS NOT NULL",
+    )
+    .bind(trip)
+    .fetch_all(database)
+    .await?;
     Ok(towns.into_iter().map(|town| town as u32).collect())
 }

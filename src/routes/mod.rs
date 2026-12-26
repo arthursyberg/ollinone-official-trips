@@ -3,6 +3,8 @@
 //! test/permissions.spec.ts, which fails without it.
 
 pub mod auth;
+pub mod booking_files;
+pub mod bookings;
 pub mod days;
 pub mod deleted;
 pub mod events;

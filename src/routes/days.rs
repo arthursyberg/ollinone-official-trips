@@ -87,6 +87,21 @@ async fn add(
         .bind(position)
         .fetch_one(&mut *changes)
         .await?;
+    if new.before.is_some() {
+        // The Days from here on are a day later now, and Bookings are not.
+        sqlx::query(
+            "UPDATE bookings SET day_one = day_one - 1 FROM trips
+             WHERE trips.id = trip_id AND trip_id = $1
+                 AND bookings.starts_on < trips.starts_on + $3
+                 AND coalesce(ends_on, bookings.starts_on) >= trips.starts_on + $2",
+        )
+        .bind(trip)
+        .bind(days.iter().filter(|(_, other)| *other < position).count() as i32)
+        .bind(days.len() as i32)
+        .execute(&mut *changes)
+        .await?;
+    }
+    order::follow_dates(&mut changes, trip).await?;
     changes.commit().await?;
     Ok((StatusCode::CREATED, Json(json!({ "id": day }))))
 }
@@ -94,17 +109,49 @@ async fn add(
 async fn remove(ToChange(trip): ToChange, DayId(day): DayId, State(app): State<Arc<App>>) -> Result<StatusCode, Error> {
     let mut changes = app.database.begin().await?;
     let days = lock(&mut changes, trip).await?;
-    if !days.iter().any(|(id, _)| *id == day) {
-        return Err(Error::NotFound);
-    }
+    let index = days.iter().position(|(id, _)| *id == day).ok_or(Error::NotFound)? as i32;
     if days.len() == 1 {
         return Err(Error::Conflict("last_day"));
     }
+    // A stay is also on the nights between its ends.
+    let booked: bool = sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT FROM bookings JOIN trips ON trips.id = trip_id
+             WHERE trip_id = $1 AND (
+                 trips.starts_on + $2 IN (bookings.starts_on, ends_on)
+                 OR kind = 'stay' AND trips.starts_on + $2 BETWEEN bookings.starts_on AND ends_on
+             )
+         )",
+    )
+    .bind(trip)
+    .bind(index)
+    .fetch_one(&mut *changes)
+    .await?;
+    if booked {
+        return Err(Error::Conflict("has_bookings"));
+    }
+    // The Days after it are a day earlier now, and Bookings are not. One that
+    // was inside the Trip's dates may be outside now.
+    sqlx::query(
+        "UPDATE bookings SET
+             day_one = CASE WHEN coalesce(ends_on, bookings.starts_on) > trips.starts_on + $2
+                 THEN day_one + 1 ELSE day_one END,
+             outside_is_right = outside_is_right AND NOT (bookings.starts_on >= trips.starts_on
+                 AND coalesce(ends_on, bookings.starts_on) < trips.starts_on + $3)
+         FROM trips
+         WHERE trips.id = trip_id AND trip_id = $1 AND bookings.starts_on < trips.starts_on + $3",
+    )
+    .bind(trip)
+    .bind(index)
+    .bind(days.len() as i32)
+    .execute(&mut *changes)
+    .await?;
     order::send_to_ideas(&mut changes, trip, day).await?;
     sqlx::query("DELETE FROM days WHERE id = $1")
         .bind(day)
         .execute(&mut *changes)
         .await?;
+    order::follow_dates(&mut changes, trip).await?;
     changes.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -45,7 +45,10 @@ test("User Deletion erases a User's private and recently deleted Trips with thei
   // At once, as the Hub now tells the Admin that they are erased.
   expect(await files.count()).toBe((all / 5) * 2);
   expect(await listed(ben)).toEqual(["Tokyo: owner", "Maine: owner"]);
-  expect((await (await ben.api.get(shared)).json()).days[1].items).toMatchObject([{ name: "Lighthouse" }]);
+  expect((await (await ben.api.get(shared)).json()).days[1].items).toMatchObject([
+    { name: "Lighthouse" },
+    { moment: "night" },
+  ]);
   // What isn't theirs any more stays gone, also from Recently deleted.
   expect(await (await ben.api.get("/api/recently-deleted")).json()).toEqual([]);
 
@@ -131,6 +134,9 @@ test("nothing Trips tells anyone names a deleted User any more", async ({ signIn
   await share(ana, anas, ben, "editor");
   await share(ben, bens, ana, "editor");
   await travels(ben, bens, ana);
+  const [{ id: booking }] = (await (await ben.api.get(bens)).json()).bookings;
+  const isFor = await ben.api.patch(`${bens}/bookings/${booking}`, { data: { travelers: [ana.id, ben.id] } });
+  expect(isFor.status()).toBe(204);
   const told = async () => {
     const paths = [
       "/api/me",
@@ -144,7 +150,7 @@ test("nothing Trips tells anyone names a deleted User any more", async ({ signIn
   expect(await hub.sendNotice({ subject: ana.id })).toBe(204);
   expect(await told()).not.toContain(ana.username);
   expect(await told()).not.toContain(ana.id);
-  expect(await people(ben, bens)).toEqual(["ben: owner"]);
+  expect(await people(ben, bens)).toEqual(["ben: owner, going"]);
 });
 
 for (const after of [0, 3, 10, 30]) {

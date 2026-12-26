@@ -125,6 +125,6 @@ impl Listener {
             return Ok(false);
         };
         self.renew_at = renew_at;
-        Ok(self.app.clock.now() < renew_at && access::role(&self.app.database, &user, self.trip).await?.is_some())
+        Ok(self.app.clock.now() < renew_at && access::part(&self.app.database, &user, self.trip).await?.is_some())
     }
 }

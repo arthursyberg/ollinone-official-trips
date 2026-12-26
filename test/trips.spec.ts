@@ -32,8 +32,8 @@ test("a new Trip needs only a name", async ({ signIn }) => {
   expect(await list(ana)).toEqual([]);
   const trip = await look(ana, await make(ana, { name: "  Japan, some day " }));
   expect(trip).toMatchObject({ name: "Japan, some day", startsOn: null, days: [{ number: 1, date: null }] });
-  const { ideas, ...listed } = trip;
-  expect(ideas).toEqual([]);
+  const { ideas, bookings, travelers, ...listed } = trip;
+  expect([ideas, bookings, travelers]).toEqual([[], [], []]);
   expect(await list(ana)).toEqual([{ ...listed, days: 1 }]);
 });
 

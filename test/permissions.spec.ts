@@ -43,6 +43,8 @@ const toSee = (status: number, body?: unknown): Row => ({
   "User without access": 404,
   "removed user": 404,
 });
+/** For everyone who can see the Trip, but for a Viewer who isn't a Traveler. */
+const toSeePrivate = (status: number): Row => ({ ...toSee(status), Viewer: 403 });
 /** For the Owner and Editors. */
 const toChange = (status: number, body?: unknown): Row => ({
   ...toSee(status, body),
@@ -86,6 +88,13 @@ const routes: Record<string, Row> = {
   "PATCH /api/trips/{trip}/stops/{stop}": toChange(204, { name: { was: "Lighthouse", now: "Lunch" } }),
   "DELETE /api/trips/{trip}/stops/{stop}": toChange(204),
   "PUT /api/trips/{trip}/stops/{stop}/place": toChange(204, { day: null, before: null }),
+  "POST /api/trips/{trip}/bookings": toChange(201, { kind: "ticket", name: "Sail", startsOn: "2026-09-12" }),
+  "PATCH /api/trips/{trip}/bookings/{booking}": toChange(204, { name: { was: "Harbor inn", now: "Inn" } }),
+  "DELETE /api/trips/{trip}/bookings/{booking}": toChange(204),
+  "PUT /api/trips/{trip}/bookings/{booking}/right": toChange(204, { moved: 0 }),
+  "POST /api/trips/{trip}/bookings/{booking}/files": toChange(201, Buffer.from("%PDF-1.7 a room")),
+  "GET /api/trips/{trip}/bookings/{booking}/files/{file}": toSeePrivate(200),
+  "DELETE /api/trips/{trip}/bookings/{booking}/files/{file}": toChange(204),
   "POST /api/trips/{trip}/towns/guess": toChange(200, { address: "45 Main St, Stonington, ME 04681" }),
   "POST /api/trips/{trip}/towns/search": toChange(200, { name: "Stonington" }),
 };
@@ -99,6 +108,9 @@ const open: Record<string, Row> = {
   "POST /auth/sign-out": all(200, { everywhere: false }),
   "POST /ollinone/notices": all(401, {}),
 };
+
+/** Is in the confirmation number, the file and its name, of every Trip. */
+const SECRET = "HB4419";
 
 /** A Trip of its own for each person, so that nobody finds what another left. */
 async function prepare(owner: APIRequestContext, june: string) {
@@ -116,8 +128,22 @@ async function prepare(owner: APIRequestContext, june: string) {
   const { id: stop } = await (
     await owner.post(`${at}/stops`, { data: { day: days[0].id, name: "Lighthouse" } })
   ).json();
+  const { id: booking } = await (
+    await owner.post(`${at}/bookings`, {
+      data: { kind: "ticket", name: "Harbor inn", startsOn: "2026-09-12", confirmation: SECRET },
+    })
+  ).json();
+  const { id: file } = await (
+    await owner.post(`${at}/bookings/${booking}/files?name=${SECRET}.pdf`, { data: Buffer.from(`%PDF-1.7 ${SECRET}`) })
+  ).json();
   // What a route's address names, besides the Trip.
-  const ids: Record<string, string> = { "{day}": days[0].id, "{stop}": stop, "{user}": june };
+  const ids: Record<string, string> = {
+    "{day}": days[0].id,
+    "{stop}": stop,
+    "{user}": june,
+    "{booking}": booking,
+    "{file}": file,
+  };
   return { trip, share, ids };
 }
 
@@ -151,6 +177,9 @@ for (const [route, { body, ...statuses }] of Object.entries({ ...routes, ...open
       }
       const response = await ask(trip, body);
       expect(response.status(), person).toBe(expected);
+      // Only these ever get it, from any route.
+      const private_ = ["Viewer who is a Traveler", "Editor", "owner"].includes(person);
+      if (!private_) expect(await response.text(), person).not.toContain(SECRET);
       if (response.status() === 401 && path.startsWith("/api/")) {
         expect(await response.json(), person).toEqual({ error: "signed_out" });
       }

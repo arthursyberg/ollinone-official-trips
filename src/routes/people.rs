@@ -73,7 +73,10 @@ async fn list(
     .bind(trip)
     .fetch_all(&app.database)
     .await?;
-    let sharing = if access::role(&app.database, &user, trip).await? == Some(Role::Owner) {
+    let sharing = if access::part(&app.database, &user, trip)
+        .await?
+        .is_some_and(|part| part.role == Role::Owner)
+    {
         let everyone = sqlx::query_scalar("SELECT shared_with_everyone FROM trips WHERE id = $1")
             .bind(trip)
             .fetch_one(&app.database)

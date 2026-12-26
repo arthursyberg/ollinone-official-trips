@@ -54,6 +54,8 @@ pub struct Stop {
     pub id: Uuid,
     #[serde(skip)]
     pub day_id: Option<Uuid>,
+    #[serde(skip)]
+    pub position: i32,
     name: String,
     time: Option<TimeOfDay>,
     address: String,

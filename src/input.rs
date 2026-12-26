@@ -4,7 +4,7 @@ use axum::{
     Json,
     extract::{FromRequest, Request},
 };
-use chrono::NaiveTime;
+use chrono::{Datelike, NaiveDate, NaiveTime};
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
     de::{DeserializeOwned, Error as _},
@@ -44,6 +44,20 @@ pub fn text(text: &str, longest: usize) -> Result<String, Error> {
         return Err(Error::Invalid);
     }
     Ok(text)
+}
+
+/// A text on one line, or none, without the spaces around it.
+pub fn line_or_none(text: &str, longest: usize) -> Result<String, Error> {
+    if text.trim().is_empty() {
+        Ok(String::new())
+    } else {
+        line(text, longest)
+    }
+}
+
+/// Whether someone alive could have gone then, or may still. Year 26 is a typo.
+pub fn is_likely(date: NaiveDate) -> bool {
+    (1900..2200).contains(&date.year())
 }
 
 /// A text that someone rewrote, as `{"was": "Lighthouse", "now": "Pemaquid"}`,

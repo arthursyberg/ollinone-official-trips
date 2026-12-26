@@ -1,6 +1,6 @@
 //! `/api/trips`: a User's Trips, and one Trip with its Days.
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use axum::{
     Json, Router,
@@ -8,20 +8,22 @@ use axum::{
     http::StatusCode,
     routing::{get, patch, put},
 };
-use chrono::{Datelike, Days, NaiveDate};
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::{
-    access::{Role, ToChange, ToSee},
+    access::{Part, ToChange, ToSee},
     app::App,
     error::Error,
     guard::SignedIn,
     input::{self, Body, Rewrite},
     look::{Background, Colors, Look},
-    routes::{days::MOST_DAYS, stops::Stop},
+    order,
+    plan::{self, Plan},
+    routes::days::{self, MOST_DAYS},
 };
 
 const LONGEST_NAME: usize = 80;
@@ -43,7 +45,9 @@ struct Trip {
     look: Look,
     starts_on: Option<NaiveDate>,
     /// What the User who asks is to it.
-    role: Role,
+    #[serde(flatten)]
+    #[sqlx(flatten)]
+    part: Part,
 }
 
 #[derive(Serialize, FromRow)]
@@ -58,7 +62,7 @@ struct Listed {
 /// Every Trip this User can see, the last one made first.
 async fn list(State(app): State<Arc<App>>, SignedIn(user): SignedIn) -> Result<Json<Vec<Listed>>, Error> {
     let trips = sqlx::query_as(
-        "SELECT trips.*, role, (SELECT count(*) FROM days WHERE trip_id = trips.id) AS days
+        "SELECT trips.*, role, traveling, (SELECT count(*) FROM days WHERE trip_id = trips.id) AS days
          FROM trips JOIN trip_people ON trip_id = trips.id WHERE user_id = $1 ORDER BY made DESC",
     )
     .bind(&user.id)
@@ -71,18 +75,8 @@ async fn list(State(app): State<Arc<App>>, SignedIn(user): SignedIn) -> Result<J
 struct Opened {
     #[serde(flatten)]
     trip: Trip,
-    days: Vec<Day>,
-    ideas: Vec<Stop>,
-}
-
-#[derive(Serialize)]
-struct Day {
-    id: Uuid,
-    /// From 1, by its place in the Trip.
-    number: usize,
-    date: Option<NaiveDate>,
-    /// Everything on it, in one order.
-    items: Vec<Stop>,
+    #[serde(flatten)]
+    plan: Plan,
 }
 
 async fn read(
@@ -90,47 +84,18 @@ async fn read(
     SignedIn(user): SignedIn,
     State(app): State<Arc<App>>,
 ) -> Result<Json<Opened>, Error> {
-    // All of it as it was at one moment, whatever changes meanwhile.
-    let mut now = app
-        .database
-        .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        .await?;
-    let days: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM days WHERE trip_id = $1 ORDER BY position")
-        .bind(trip)
-        .fetch_all(&mut *now)
-        .await?;
-    let stops: Vec<Stop> = sqlx::query_as("SELECT * FROM stops WHERE trip_id = $1 ORDER BY position")
-        .bind(trip)
-        .fetch_all(&mut *now)
-        .await?;
+    let mut now = plan::at_one_moment(&app.database).await?;
     let trip: Trip = sqlx::query_as(
-        "SELECT trips.*, role FROM trips JOIN trip_people ON trip_id = trips.id WHERE trips.id = $1 AND user_id = $2",
+        "SELECT trips.*, role, traveling FROM trips JOIN trip_people ON trip_id = trips.id
+         WHERE trips.id = $1 AND user_id = $2",
     )
     .bind(trip)
     .bind(&user.id)
     .fetch_optional(&mut *now)
     .await?
     .ok_or(Error::NotFound)?;
-    now.commit().await?;
-
-    let mut on_days: HashMap<Option<Uuid>, Vec<Stop>> = HashMap::new();
-    for stop in stops {
-        on_days.entry(stop.day_id).or_default().push(stop);
-    }
-    let days = days
-        .into_iter()
-        .enumerate()
-        .map(|(i, id)| Day {
-            id,
-            number: i + 1,
-            date: trip
-                .starts_on
-                .and_then(|start| start.checked_add_days(Days::new(i as u64))),
-            items: on_days.remove(&Some(id)).unwrap_or_default(),
-        })
-        .collect();
-    let ideas = on_days.remove(&None).unwrap_or_default();
-    Ok(Json(Opened { trip, days, ideas }))
+    let plan = Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?;
+    Ok(Json(Opened { trip, plan }))
 }
 
 #[derive(Deserialize)]
@@ -149,7 +114,7 @@ async fn make(
 ) -> Result<(StatusCode, Json<Value>), Error> {
     let name = input::line(&new.name, LONGEST_NAME)?;
     let days = new.days.unwrap_or(1);
-    if !(1..=MOST_DAYS).contains(&days) || !new.starts_on.is_none_or(is_likely) {
+    if !(1..=MOST_DAYS).contains(&days) || !new.starts_on.is_none_or(input::is_likely) {
         return Err(Error::Invalid);
     }
     let worn: Vec<Look> = sqlx::query_as("SELECT colors, background FROM trips WHERE owner_id = $1 ORDER BY made DESC")
@@ -210,20 +175,34 @@ struct Start {
     starts_on: Option<NaiveDate>,
 }
 
-/// Every Day moves along, as its date is worked out from this one.
+/// Every Day moves along, as its date is worked out from this one. Bookings
+/// stay on their dates.
 async fn start(
     ToChange(trip): ToChange,
     State(app): State<Arc<App>>,
     Body(Start { starts_on }): Body<Start>,
 ) -> Result<StatusCode, Error> {
-    if !starts_on.is_none_or(is_likely) {
+    if !starts_on.is_none_or(input::is_likely) {
         return Err(Error::Invalid);
     }
+    let mut changes = app.database.begin().await?;
+    days::lock(&mut changes, trip).await?;
+    // The first date a Trip gets is no move, so whatever waited for it is right.
+    sqlx::query(
+        "UPDATE bookings SET day_one = coalesce(day_one, $2), outside_is_right = false
+         FROM trips WHERE trips.id = trip_id AND trip_id = $1 AND trips.starts_on IS DISTINCT FROM $2",
+    )
+    .bind(trip)
+    .bind(starts_on)
+    .execute(&mut *changes)
+    .await?;
     sqlx::query("UPDATE trips SET starts_on = $2 WHERE id = $1")
         .bind(trip)
         .bind(starts_on)
-        .execute(&app.database)
+        .execute(&mut *changes)
         .await?;
+    order::follow_dates(&mut changes, trip).await?;
+    changes.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -246,9 +225,4 @@ async fn wear(
         .execute(&app.database)
         .await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// Whether someone alive could have gone then, or may still. Year 26 is a typo.
-fn is_likely(date: NaiveDate) -> bool {
-    (1900..2200).contains(&date.year())
 }

@@ -12,6 +12,7 @@ use tower_http::compression::CompressionLayer;
 use crate::{
     clock::Clock,
     config::Config,
+    files::Arriving,
     guard,
     hub::Hub,
     live::{self, Live},
@@ -21,6 +22,7 @@ use crate::{
 
 /// Everything a route may need.
 pub struct App {
+    pub arriving: Arriving,
     pub config: Config,
     pub clock: Arc<Clock>,
     pub database: PgPool,
@@ -41,6 +43,7 @@ impl App {
         let live = Live::new();
         Ok(Self {
             sessions: Sessions::new(database.clone(), hub.clone(), clock.clone(), live.clone()),
+            arriving: Arriving::default(),
             config,
             clock,
             database,
@@ -68,6 +71,8 @@ pub fn router(app: Arc<App>) -> Router {
     // A new route goes here, behind the session.
     let signed_in = Router::new()
         .merge(routes::me::routes())
+        .merge(routes::booking_files::routes())
+        .merge(routes::bookings::routes())
         .merge(routes::days::routes())
         .merge(routes::deleted::routes())
         .merge(routes::events::routes())
