@@ -2,8 +2,8 @@
 //! Stops. Photos are added in `photos.rs`, and are entries like any other
 //! afterwards.
 //!
-//! Only its author changes an entry, and the author or the Trip's Owner removes
-//! it, as long as they may change the Trip at all.
+//! Only its author changes an entry, and the author or the Trip's Owner moves or
+//! removes it, as long as they may change the Trip at all.
 
 use std::sync::Arc;
 
@@ -27,6 +27,7 @@ use crate::{
     input::{self, Body, Rewrite, given},
     routes::days,
     town::Town,
+    users::User,
 };
 
 const LONGEST_NOTE: usize = 5000;
@@ -240,6 +241,11 @@ async fn add(
     Ok((StatusCode::CREATED, Json(json!({ "id": id }))))
 }
 
+async fn is_owner(app: &App, user: &User, trip: Uuid) -> sqlx::Result<bool> {
+    let part = part(&app.database, user, trip).await?;
+    Ok(part.is_some_and(|part| part.role == Role::Owner))
+}
+
 /// What changes about an entry. The rest stays as it is.
 #[derive(Deserialize)]
 struct Changed {
@@ -259,6 +265,8 @@ async fn change(
     State(app): State<Arc<App>>,
     Body(new): Body<Changed>,
 ) -> Result<StatusCode, Error> {
+    let only_moves = new.text.is_none() && new.town.is_none();
+    let may_move = only_moves && is_owner(&app, &user, trip).await?;
     let mut changes = app.database.begin().await?;
     let days = days::lock(&mut changes, trip).await?;
     let (author, now, is_photo): (Option<String>, String, bool) =
@@ -268,7 +276,7 @@ async fn change(
             .fetch_optional(&mut *changes)
             .await?
             .ok_or(Error::NotFound)?;
-    if author != Some(user.id) {
+    if !may_move && author != Some(user.id) {
         return Err(Error::Forbidden);
     }
     let rewritten = new
@@ -303,9 +311,7 @@ async fn remove(
     SignedIn(user): SignedIn,
     State(app): State<Arc<App>>,
 ) -> Result<StatusCode, Error> {
-    let is_owner = part(&app.database, &user, trip)
-        .await?
-        .is_some_and(|part| part.role == Role::Owner);
+    let is_owner = is_owner(&app, &user, trip).await?;
     let mut changes = app.database.begin().await?;
     let (author, photo): (Option<String>, Option<Uuid>) =
         sqlx::query_as("SELECT author_id, photo FROM entries WHERE id = $1 AND trip_id = $2 FOR UPDATE")

@@ -64,6 +64,7 @@ test("bringing a Trip back restores everything about it, its sharing too", async
   });
   const before = await all();
   expect(before.seen).toEqual(["owner", "editor", "viewer", "viewer"]);
+  expect(before.trip.letters).toEqual({ photos: [expect.any(String)], chosen: true });
 
   await remove(ana, trip);
   await clock.pass(29 * 24 * 60);

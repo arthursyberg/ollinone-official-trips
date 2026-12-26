@@ -105,6 +105,7 @@ export const test = base.extend<Fixtures>({
       await ask("post", `${trip}/journal`, { day: days[0].id, text: "First lighthouse before lunch" });
       const sent = await owner.api.post(`${trip}/photos`, { multipart: upload({ day: days[1].id, town: 4979975 }) });
       if (!sent.ok()) throw new Error(`a photo: ${sent.status()}`);
+      await ask("put", `${trip}/letters`, { photos: [(await sent.json()).id] });
       return trip;
     });
   },

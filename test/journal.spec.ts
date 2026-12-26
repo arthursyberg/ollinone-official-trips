@@ -136,6 +136,46 @@ test("the author moves an entry to another Day, Stop and Town", async ({ signIn 
   expect(await now()).toMatchObject({ day: one, town: null });
 });
 
+test("the Owner moves anyone's entry, also that of who left, and changes nothing else about it", async ({
+  signIn,
+  hub,
+}) => {
+  const [nora, theo, june, mia] = [
+    await signIn("nora"),
+    await signIn("theo"),
+    await signIn("june"),
+    await signIn("mia"),
+  ];
+  const maine = await Maine.start(nora);
+  for (const person of [theo, june, mia]) await maine.share(person, "editor");
+  const [one, two] = maine.days as [string, string];
+  const stop = await maine.stop(two);
+  const note = await maine.note(theo, one, "Pepper mill");
+  const removed = await maine.note(june, one, "Salt mill");
+  const deleted = await maine.photo(mia, one, { text: "Windmill", town: 4979975 });
+  await maine.unshare(june);
+  await hub.sendNotice({ subject: mia.id });
+  const place = { day: two, stop };
+
+  for (const entry of [note, removed, deleted]) {
+    expect(await maine.change(theo, entry, { place: { day: two, stop: null } })).toBe(entry === note ? 204 : 403);
+    // Not along with a move either.
+    for (const more of [{ text: { was: "Pepper mill", now: "Mill" } }, { town: null }]) {
+      expect(await maine.change(nora, entry, more)).toBe(403);
+      expect(await maine.change(nora, entry, { place, ...more })).toBe(403);
+    }
+    expect(await maine.change(nora, entry, { place })).toBe(204);
+  }
+  expect(await maine.journal(nora)).toMatchObject([
+    { ...place, id: note, text: "Pepper mill", author: "theo", left: null },
+    { ...place, id: removed, text: "Salt mill", author: null, left: "trip" },
+    { ...place, id: deleted, text: "Windmill", town: { id: 4979975 }, author: null, left: "hub" },
+  ]);
+  // So the Day can go, though two of them aren't there to move theirs.
+  expect((await nora.api.delete(`${maine.at}/days/${one}`)).status()).toBe(204);
+  expect(await maine.change(nora, randomUUID(), { place })).toBe(404);
+});
+
 test("an entry goes along with its Stop, and stays on its Day when the Stop goes", async ({ signIn }) => {
   const nora = await signIn("nora");
   const maine = await Maine.start(nora);

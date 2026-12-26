@@ -20,6 +20,7 @@ use crate::{
     error::Error,
     guard::SignedIn,
     input::{self, Body, Rewrite},
+    letters::{self, Letters},
     look::{Background, Colors, Look},
     order,
     plan::{self, Plan},
@@ -36,6 +37,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/trips/{trip}", get(read).patch(rename))
         .route("/api/trips/{trip}/start", put(start))
         .route("/api/trips/{trip}/look", patch(wear))
+        .route("/api/trips/{trip}/letters", put(fill))
 }
 
 #[derive(Serialize, FromRow)]
@@ -50,6 +52,8 @@ struct Trip {
     #[serde(flatten)]
     #[sqlx(flatten)]
     part: Part,
+    #[sqlx(skip)]
+    letters: Letters,
 }
 
 #[derive(Serialize, FromRow)]
@@ -74,6 +78,7 @@ async fn list(State(app): State<Arc<App>>, SignedIn(user): SignedIn, zone: Zone)
     .fetch_all(&mut *now)
     .await?;
     for Listed { trip, days, today } in &mut trips {
+        trip.letters = Letters::of(&mut now, trip.id, &trip.name).await?;
         let Some(first) = trip.starts_on else { continue };
         *today = if today::is_far(first, *days as usize, app.clock.now()) {
             today::from_afar(first, *days as usize, &zone)
@@ -102,7 +107,7 @@ async fn read(
     zone: Zone,
 ) -> Result<Json<Opened>, Error> {
     let mut now = plan::at_one_moment(&app.database).await?;
-    let trip: Trip = sqlx::query_as(
+    let mut trip: Trip = sqlx::query_as(
         "SELECT trips.*, role, traveling FROM trips JOIN trip_people ON trip_id = trips.id
          WHERE trips.id = $1 AND user_id = $2",
     )
@@ -111,6 +116,7 @@ async fn read(
     .fetch_optional(&mut *now)
     .await?
     .ok_or(Error::NotFound)?;
+    trip.letters = Letters::of(&mut now, trip.id, &trip.name).await?;
     let plan = Plan::read(&mut now, trip.id, trip.part.may_see_private()).await?;
     let route = Route::through(&plan);
     let today = today::turns(&plan, trip.part.traveling.then_some(&*user.id), &zone);
@@ -248,5 +254,29 @@ async fn wear(
         .bind(look.background)
         .execute(&app.database)
         .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct Chosen {
+    /// The ids of their entries, in the order of the letters, or none to leave
+    /// the choice to Trips.
+    photos: Vec<Uuid>,
+}
+
+/// Chooses which photos fill the letters of the Trip's name.
+async fn fill(
+    ToChange(trip): ToChange,
+    State(app): State<Arc<App>>,
+    Body(Chosen { photos }): Body<Chosen>,
+) -> Result<StatusCode, Error> {
+    // No name has more letters.
+    if photos.len() > LONGEST_NAME {
+        return Err(Error::Invalid);
+    }
+    let mut changes = app.database.begin().await?;
+    days::lock(&mut changes, trip).await?;
+    letters::choose(&mut changes, trip, &photos).await?;
+    changes.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

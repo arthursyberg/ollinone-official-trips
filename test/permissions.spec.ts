@@ -85,6 +85,7 @@ const routes: Record<string, Row> = {
   "POST /api/recently-deleted/{trip}/restore": toBringBack(204),
   "PUT /api/trips/{trip}/start": toChange(204, { startsOn: "2026-09-12" }),
   "PATCH /api/trips/{trip}/look": toChange(204, { colors: "plum" }),
+  "PUT /api/trips/{trip}/letters": toChange(204, (ids: Ids) => ({ data: { photos: [ids["{photo}"]] } })),
   "POST /api/trips/{trip}/days": toChange(201, { before: null }),
   "DELETE /api/trips/{trip}/days/{day}": toChange(204),
   "GET /api/trips/{trip}/people": toChange(200),
@@ -105,8 +106,10 @@ const routes: Record<string, Row> = {
   "DELETE /api/trips/{trip}/bookings/{booking}/files/{file}": toChange(204),
   "GET /api/trips/{trip}/journal": toSee(200),
   "POST /api/trips/{trip}/journal": toChange(201, (ids: Ids) => ({ data: { day: ids["{day}"], text: "Lunch" } })),
-  // The entry is the Owner's. test/journal.spec.ts has what its author may do.
-  "PATCH /api/trips/{trip}/journal/{entry}": toShare(204, { text: { was: "First!", now: "First" } }),
+  // The entry is the Owner's, who may move anyone's. test/journal.spec.ts has what its author may do.
+  "PATCH /api/trips/{trip}/journal/{entry}": toShare(204, (ids: Ids) => ({
+    data: { place: { day: ids["{day}"], stop: null } },
+  })),
   "DELETE /api/trips/{trip}/journal/{entry}": toShare(204),
   "POST /api/trips/{trip}/photos": toChange(201, (ids: Ids) => ({ multipart: upload({ day: ids["{day}"] }) })),
   "GET /api/trips/{trip}/photos/{photo}": toSee(200),

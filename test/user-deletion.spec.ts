@@ -168,8 +168,11 @@ test("what a deleted User added to others' Journals stays, credited to a deleted
   const id = await maine.photo(ana, day, { text: "The pepper mill" }, photo("first-day.jpg"));
   await maine.note(cleo, day, "And a salt mill");
   const count = await files.count();
+  const letters = async () => (await (await ben.api.get(maine.at)).json()).letters;
+  expect((await ana.api.put(`${maine.at}/letters`, { data: { photos: [id] } })).status()).toBe(204);
   // It is all the same whether they could still see it.
   await maine.unshare(ana);
+  expect(await letters()).toEqual({ photos: [id], chosen: true });
 
   expect(await hub.sendNotice({ subject: ana.id })).toBe(204);
   expect(await maine.journal(ben)).toMatchObject([
@@ -183,6 +186,8 @@ test("what a deleted User added to others' Journals stays, credited to a deleted
   expect(kept.status()).toBe(200);
   expectNoMetadata(await kept.body());
   expect(await files.count()).toBe(count);
+  // The photo they chose for the letters stays there too.
+  expect(await letters()).toEqual({ photos: [id], chosen: true });
 
   // Nobody can put words in their mouth, and the Owner can still remove them.
   const rewrite = { text: { was: "The pepper mill", now: "The salt mill" } };
