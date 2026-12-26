@@ -326,3 +326,23 @@ test("the stripe wears the Trip's colors", async ({ signIn }) => {
     expect((await pdf(nora, at)).colors, colors).toEqual(expect.arrayContaining([ground, second]));
   }
 });
+
+test("many who want a PDF at once all get theirs, but one that would fill the memory is refused", async ({
+  signIn,
+}) => {
+  const nora = await signIn("Nora");
+  const trips = await Promise.all(["Maine", "Japan", "Bath"].map((name) => trip(nora, { name, days: 30 })));
+  const wanted = Array.from({ length: 24 }, (_, i) => trips[i % 3]!);
+  const names = await Promise.all(wanted.map(async ({ at }) => (await pdf(nora, at)).lines[0]));
+  expect(names).toEqual(wanted.map((_, i) => ["Maine", "Japan", "Bath"][i % 3]));
+
+  const [{ at, days }] = trips as [{ at: string; days: string[] }];
+  const note = "It was a dark and stormy night. ".repeat(150);
+  for (let made = 0; made < 210; made += 30)
+    await Promise.all(days.map((day) => ask(nora, "POST", `${at}/stops`, { day, name: "Lighthouse", note })));
+  const refused = await nora.api.get(`${at}/itinerary.pdf`);
+  expect(refused.status()).toBe(409);
+  expect(await refused.json()).toEqual({ error: "itinerary_too_long" });
+  // Fewer Days fit.
+  expect((await pdf(nora, at, `?days=${days[0]}`)).pages.length).toBeGreaterThan(5);
+});

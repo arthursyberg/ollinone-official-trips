@@ -87,6 +87,11 @@ impl Han {
     }
 }
 
+/// How long one PDF may get, in letters, as its memory grows with it. Each
+/// thing on a Day takes some too, whatever it says.
+const LONGEST: usize = 1_000_000;
+const LETTERS_IN_AN_ENTRY: usize = 200;
+
 /// A word with more letters than this gets places to break at, or it could run off the page.
 const LONGEST_WORD: usize = 30;
 const LONGEST_WORD_IN_NAME: usize = 18;
@@ -180,6 +185,10 @@ impl Itinerary {
         if chosen.is_none() {
             sections.extend(writer.others());
         }
+        let entries = sections.iter().flat_map(|section| &section.entries);
+        if entries.map(Entry::letters).sum::<usize>() > LONGEST {
+            return Err(Error::Conflict("itinerary_too_long"));
+        }
         let travelers = plan
             .travelers
             .iter()
@@ -210,7 +219,8 @@ struct Writer<'a> {
 
 impl Writer<'_> {
     fn day(&mut self, day: &Day) -> Section {
-        let town = main_town(day);
+        // The one it is spent in.
+        let town = day.items.iter().filter_map(town_of).next_back();
         let before = self.han;
         self.han = Han::in_town(town).unwrap_or(before);
         let about: Vec<String> = [day.date.map(written), town.and_then(Town::name).map(str::to_owned)]
@@ -359,6 +369,10 @@ impl Writer<'_> {
 }
 
 impl Entry {
+    fn letters(&self) -> usize {
+        LETTERS_IN_AN_ENTRY + self.lines.iter().map(|line| line.text.chars().count()).sum::<usize>()
+    }
+
     fn new(time: String, name: Line, skipped: bool, lines: Vec<Line>, confirmation: Option<Line>) -> Self {
         /// At the least, even if each is as wide as they get.
         const LETTERS_IN_A_LINE: usize = 35;
@@ -391,14 +405,6 @@ fn town_of(item: &Item) -> Option<Town> {
         Item::Stop(stop) => stop.town.filter(|_| !stop.skipped),
         Item::Moment(moment) => moment.town,
     }
-}
-
-/// The Town that most on a Day is in, and of those the last.
-fn main_town(day: &Day) -> Option<Town> {
-    let towns: Vec<Town> = day.items.iter().filter_map(town_of).collect();
-    let times = |town: &Town| towns.iter().filter(|other| *other == town).count();
-    // `max_by_key` gives the last of several.
-    towns.iter().max_by_key(|town| times(town)).copied()
 }
 
 /// Such as `Days 1 to 3 and 5 of 6`.

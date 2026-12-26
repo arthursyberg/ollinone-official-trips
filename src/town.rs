@@ -10,7 +10,7 @@ use crate::{error::Error, input};
 const LONGEST_ADDRESS: usize = 300;
 
 /// A Town that a Stop or Booking is in. Pages send its id, and get all there is to know.
-#[derive(Clone, Copy, PartialEq, sqlx::Type)]
+#[derive(Clone, Copy, sqlx::Type)]
 #[sqlx(transparent)]
 pub struct Town(i32);
 
