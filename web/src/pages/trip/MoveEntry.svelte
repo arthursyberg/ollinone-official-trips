@@ -31,7 +31,12 @@
     });
 </script>
 
-<Dialog title="Move this {entry.photo ? 'photo' : 'note'}" bind:open={() => true, () => onclose()} onsubmit={move}>
+<Dialog
+  title="Move this {entry.photo ? 'photo' : 'note'}"
+  bind:open={() => true, () => onclose()}
+  onsubmit={move}
+  busy={moving.busy}
+>
   {#if moving.failed}<Problem retry={moving.again}>It didn’t move, because that wasn’t saved.</Problem>{/if}
   {#if entry.photo}
     <img

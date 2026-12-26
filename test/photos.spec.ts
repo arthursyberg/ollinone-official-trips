@@ -138,14 +138,21 @@ test("a photo sent again because its answer was lost is there once, and nobody's
   const maine = await Maine.start(nora);
   await maine.share(theo, "editor");
   const [day] = maine.days as [string];
-  const id = randomUUID();
-  const answers = await Promise.all([1, 2, 3].map(() => maine.sendPhoto(nora, { id, day })));
-  for (const answer of answers) expect([answer.status(), await answer.json()]).toEqual([201, { id }]);
-  const before = (await both(nora, maine, id)).large;
-  expect((await maine.sendPhoto(theo, { id, day }, photo("first-day.jpg"))).status()).toBe(400);
-  expect((await both(nora, maine, id)).large.equals(before)).toBe(true);
+  const headers = { "idempotency-key": randomUUID() };
+  const send = async (person: Person, jpeg?: Buffer) => {
+    const response = await person.api.post(`${maine.at}/photos`, { multipart: upload({ day }, jpeg), headers });
+    expect(response.status()).toBe(201);
+    return (await response.json()).id;
+  };
+  const [id, ...again] = await Promise.all([send(nora), send(nora), send(nora)]);
+  expect(again).toEqual([id, id]);
   expect(await maine.journal(nora)).toHaveLength(1);
   expect(await files.count()).toBe(2);
+  const before = (await both(nora, maine, id)).large;
+  // The same key from someone else is another photo.
+  expect(await send(theo, photo("first-day.jpg"))).not.toBe(id);
+  expect((await both(nora, maine, id)).large.equals(before)).toBe(true);
+  expect(await maine.journal(nora)).toHaveLength(2);
 });
 
 test("many photos at once from several Users all arrive", async ({ signIn }) => {

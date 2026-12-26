@@ -9,8 +9,17 @@ export class Refused extends Error {
   }
 }
 
-/** How long a question may go without an answer, in milliseconds. The connection may be dead without anyone knowing. */
+/** How long a request may go without an answer, in milliseconds. The connection may be dead without anyone knowing. */
 const PATIENCE = 20_000;
+
+interface Options {
+  /** In milliseconds, for what takes long. */
+  patience?: number;
+  /** For something new, from once.svelte.ts: with the same one it is added once, however often it is sent. */
+  key?: string;
+}
+
+const keyed = (key?: string): Record<string, string> => (key ? { "idempotency-key": key } : {});
 
 const json = { "content-type": "application/json" };
 
@@ -20,17 +29,23 @@ const here = () => ({ "time-zone": Intl.DateTimeFormat().resolvedOptions().timeZ
 /**
  * Asks Trips' server for something under `/api/`, or to change it. When the
  * session is over it leaves the page, unless something is typed on it: then it
- * is `signed_out`, which the dialog says. A file goes as it is, and anything
- * else as JSON. A PDF comes as a `Blob`.
+ * is `signed_out`, which the dialog says. A PDF comes as a `Blob`. Without an
+ * answer, nobody knows whether a change was made, so it has to be safe to ask
+ * for it again: anything new needs a `key`.
  */
-export async function api<Answer>(method: string, path: string, body?: unknown, patience = PATIENCE): Promise<Answer> {
+export async function api<Answer>(
+  method: string,
+  path: string,
+  body?: unknown,
+  { patience = PATIENCE, key }: Options = {},
+): Promise<Answer> {
   let response: Response;
   try {
     response = await fetch(path, {
       method,
-      headers: { ...here(), ...(body === undefined || body instanceof Blob ? {} : json) },
-      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
-      signal: method === "GET" ? AbortSignal.timeout(patience) : undefined,
+      headers: { ...here(), ...keyed(key), ...(body === undefined ? {} : json) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(patience),
     });
   } catch {
     throw new Refused("offline");
@@ -77,10 +92,16 @@ function refused(answer: { error?: string } | undefined): Promise<never> {
 const UPLOAD_PATIENCE = 90_000;
 
 /**
- * Sends a form with files to an address under `/api/`, and tells how much of it
- * is there, from 0 to 1. Otherwise like `api`, which can't do that.
+ * Sends a file, or a form with files, to an address under `/api/`, and tells how
+ * much of it is there, from 0 to 1. It may take as long as it goes on. Otherwise
+ * like `api`, which can't do that.
  */
-export async function upload(path: string, form: FormData, progress: (done: number) => void): Promise<void> {
+export async function upload<Answer>(
+  path: string,
+  files: FormData | Blob,
+  key: string,
+  progress: (done: number) => void = () => {},
+): Promise<Answer> {
   const request = new XMLHttpRequest();
   await new Promise<void>((resolve, reject) => {
     const fail = () => reject(new Refused("offline"));
@@ -97,10 +118,12 @@ export async function upload(path: string, form: FormData, progress: (done: numb
     request.onerror = request.onabort = fail;
     request.onloadend = () => clearTimeout(patience);
     request.open("POST", path);
+    for (const [name, value] of Object.entries(keyed(key))) request.setRequestHeader(name, value);
     request.responseType = "json";
-    request.send(form);
+    request.send(files);
     wait();
   });
   if (request.status >= 300) return refused(request.response ?? undefined);
   typed.signedOut = false;
+  return request.response as Answer;
 }

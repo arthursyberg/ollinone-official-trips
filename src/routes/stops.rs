@@ -4,13 +4,12 @@
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Router,
     extract::{FromRequestParts, State},
     http::{StatusCode, request::Parts},
     routing::{patch, post, put},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -19,6 +18,7 @@ use crate::{
     app::App,
     error::Error,
     input::{self, Body, Rewrite, TimeOfDay, given},
+    once::{Added, Once},
     order::{self, Place},
     routes::days,
     town::{self, Town},
@@ -82,9 +82,10 @@ struct NewStop {
 
 async fn add(
     ToChange(trip): ToChange,
+    once: Once,
     State(app): State<Arc<App>>,
     Body(new): Body<NewStop>,
-) -> Result<(StatusCode, Json<Value>), Error> {
+) -> Result<Added, Error> {
     let name = input::line(&new.name, LONGEST_NAME)?;
     let note = input::text(&new.note, LONGEST_NOTE)?;
     let address = town::address(&new.address)?;
@@ -94,6 +95,10 @@ async fn add(
     };
     let mut changes = app.database.begin().await?;
     let days = days::lock(&mut changes, trip).await?;
+    let stop = Uuid::new_v4();
+    if let Some(before) = once.added(&mut changes, Some(trip), stop).await? {
+        return Ok(Added(before));
+    }
     has_day(&days, new.day)?;
     let stops: i64 = sqlx::query_scalar("SELECT count(*) FROM stops WHERE trip_id = $1")
         .bind(trip)
@@ -102,10 +107,11 @@ async fn add(
     if stops >= MOST_STOPS {
         return Err(Error::Conflict("too_many_stops"));
     }
-    let stop: Uuid = sqlx::query_scalar(
-        "INSERT INTO stops (trip_id, day_id, position, name, time, note, address, town)
-         VALUES ($1, $2, 0, $3, $4, $5, $6, $7) RETURNING id",
+    sqlx::query(
+        "INSERT INTO stops (id, trip_id, day_id, position, name, time, note, address, town)
+         VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8)",
     )
+    .bind(stop)
     .bind(trip)
     .bind(new.day)
     .bind(name)
@@ -113,11 +119,11 @@ async fn add(
     .bind(note)
     .bind(address)
     .bind(town)
-    .fetch_one(&mut *changes)
+    .execute(&mut *changes)
     .await?;
     order::put(&mut changes, trip, new.day, stop, Place::End).await?;
     changes.commit().await?;
-    Ok((StatusCode::CREATED, Json(json!({ "id": stop }))))
+    Ok(Added(stop))
 }
 
 /// What changes about a Stop. The rest stays as it is.

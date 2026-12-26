@@ -27,7 +27,12 @@
     });
 </script>
 
-<Dialog title={before ? "Move the trip" : "Set the start date"} bind:open={shown} onsubmit={() => save(startsOn)}>
+<Dialog
+  title={before ? "Move the trip" : "Set the start date"}
+  bind:open={shown}
+  onsubmit={() => save(startsOn)}
+  busy={saving.busy}
+>
   {#if saving.failed}<Problem retry={saving.again}>The date wasn’t saved.</Problem>{/if}
   <Field
     label="Starts on"

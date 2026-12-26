@@ -2,6 +2,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { Attempt } from "../../attempt.svelte.ts";
+  import Busy from "../../parts/Busy.svelte";
   import Problem from "../../parts/Problem.svelte";
   import { MOST_DAYS, type Day } from "../../trip.svelte.ts";
   import { typed } from "../../typed.svelte.ts";
@@ -25,7 +26,9 @@
   /** Puts a new Day in front of the one at `index`, or at the end. */
   function addDay(index: number) {
     const before = trip.days[index]?.id ?? null;
-    void changing.make(() => open.change("POST", "/days", { before }));
+    // The same one if it is tried again.
+    const key = crypto.randomUUID();
+    void changing.make(() => open.change("POST", "/days", { before }, key));
   }
 
   /** The last Day someone wanted to remove. */
@@ -55,6 +58,8 @@
     {/if}
   </div>
 {/if}
+
+<div class="busy"><Busy busy={changing.busy} /></div>
 
 <div class="plan">
   <DayList {trip} {open} onadd={() => addDay(trip.days.length)} />
@@ -93,6 +98,24 @@
     position: sticky;
     z-index: 1;
     top: 1rem;
+  }
+
+  /* It takes no room, so that nothing moves. */
+  .busy {
+    position: sticky;
+    z-index: 1;
+    top: 1rem;
+    height: 0;
+  }
+
+  .busy > :global(p:not(:empty)) {
+    width: fit-content;
+    margin-inline: auto;
+    padding: 0.6rem 1rem;
+    border-radius: var(--round);
+    background: var(--deep);
+    color: var(--light);
+    box-shadow: var(--shadow);
   }
 
   .plan {

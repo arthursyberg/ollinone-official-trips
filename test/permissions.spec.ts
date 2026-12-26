@@ -117,7 +117,7 @@ const routes: Record<string, Row> = {
   "GET /api/trips/{trip}/photos/{photo}/small": toSee(200),
   "GET /api/postcards": signedIn(200),
   "POST /api/trips/{trip}/postcards": toChange(201, () => ({
-    data: { id: randomUUID(), town: STONINGTON, message: "Sails", to: "", photos: [] },
+    data: { town: STONINGTON, message: "Sails", to: "", photos: [] },
   })),
   // The card is the Owner's. test/postcards.spec.ts has what another author may do.
   "PATCH /api/trips/{trip}/postcards/{postcard}": toShare(204, { to: { was: "Theo", now: "Grandma" } }),
@@ -171,7 +171,7 @@ async function prepare(owner: APIRequestContext, june: string) {
   const day = days[1].id;
   ids["{entry}"] = (await (await owner.post(`${at}/journal`, { data: { day, text: "First!" } })).json()).id;
   ids["{photo}"] = (await (await owner.post(`${at}/photos`, { multipart: upload({ day }) })).json()).id;
-  const card = { id: randomUUID(), town: STONINGTON, message: "", to: "Theo", photos: [] };
+  const card = { town: STONINGTON, message: "", to: "Theo", photos: [] };
   ids["{postcard}"] = (await (await owner.post(`${at}/postcards`, { data: card })).json()).id;
   return { trip, share, ids };
 }

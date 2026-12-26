@@ -132,17 +132,21 @@ test("everyone can write their own, and two who change the untouched card at onc
   ]);
 });
 
-test("sending a card again because the answer was lost makes one, as it was sent last", async ({ signIn, clock }) => {
+test("sending a card again because the answer was lost makes one", async ({ signIn, clock }) => {
   const [nora, theo] = [await signIn("nora"), await signIn("theo")];
   const maine = await coast(nora);
   await maine.share(theo, "editor");
   await clock.set(AFTER);
-  const id = randomUUID();
-  for (const message of ["Sails", "Sails", "Eleven sails"]) await writeCard(maine, nora, { id, message });
-  expect((await postcards(maine, nora)).slice(2)).toMatchObject([{ id, message: "Eleven sails" }]);
+  const key = randomUUID();
+  const send = async (person: Person, message: string) =>
+    (await (await sendCard(maine, person, { message }, key)).json()).id;
+  const id = await send(nora, "Sails");
+  expect(await send(nora, "Sails")).toBe(id);
+  expect((await postcards(maine, nora)).slice(2)).toMatchObject([{ id, message: "Sails" }]);
   // Nobody else's becomes theirs that way.
-  expect((await sendCard(maine, theo, { id, message: "Mine" })).status()).toBe(400);
-  expect((await postcards(maine, nora)).slice(2)).toMatchObject([{ id, message: "Eleven sails", author: "nora" }]);
+  expect(await send(theo, "Mine")).not.toBe(id);
+  const [first] = (await postcards(maine, nora)).slice(2);
+  expect(first).toMatchObject({ id, message: "Sails", author: "nora" });
 });
 
 test("nobody's words are overwritten: a save that started from older ones is refused", async ({ signIn, clock }) => {
@@ -176,7 +180,6 @@ test("a card refuses what doesn't fit on it, and leaves out what isn't a photo o
     { message: "\u0000" },
     { town: 1 },
     { town: null },
-    { id: "one" },
     { photos: "all" },
     { photos: Array.from({ length: 101 }, () => randomUUID()) },
   ])

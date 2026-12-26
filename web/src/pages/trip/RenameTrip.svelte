@@ -24,7 +24,7 @@
     });
 </script>
 
-<Dialog title="Rename this trip" bind:open={shown} onsubmit={save} typed={texts.typed}>
+<Dialog title="Rename this trip" bind:open={shown} onsubmit={save} typed={texts.typed} busy={saving.busy}>
   {#if saving.failed === "invalid"}
     <Problem>It needs a name, on one line.</Problem>
   {:else}

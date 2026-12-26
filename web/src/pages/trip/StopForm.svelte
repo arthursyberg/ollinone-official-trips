@@ -6,6 +6,7 @@
   import Dialog from "../../parts/Dialog.svelte";
   import Field from "../../parts/Field.svelte";
   import Problem from "../../parts/Problem.svelte";
+  import { Draft } from "../../once.svelte.ts";
   import { Texts } from "../../texts.svelte.ts";
   import { MOST_STOPS, type Stop } from "../../trip.svelte.ts";
   import NotSaved from "./NotSaved.svelte";
@@ -24,21 +25,28 @@
   const open = $derived(planner.open);
   // Someone else's change leaves alone what is typed here.
   // svelte-ignore state_referenced_locally
-  const texts = new Texts(textsOf(stop), () => stop && textsOf(planner.find(stop.id)));
+  const draft = new Draft<Stop, NewStop>(stop?.id, (id) => planner.find(id));
   // svelte-ignore state_referenced_locally
-  const timeBefore = stop?.time ?? "";
+  const texts = new Texts(textsOf(stop), () => draft.current && textsOf(draft.current));
+  // svelte-ignore state_referenced_locally
+  let timeBefore = $state(stop?.time ?? "");
+  // svelte-ignore state_referenced_locally
   let time = $state(timeBefore);
   // svelte-ignore state_referenced_locally
-  let townBefore = $state.raw(stop?.town ?? null);
+  let town = $state.raw<Town | null | undefined>(stop?.town ?? null);
+  /** Its id. */
   // svelte-ignore state_referenced_locally
-  let town = $state.raw<Town | null | undefined>(townBefore);
+  let townBefore = $state(stop?.town?.id);
+
+  /** What the server gets of a new one. */
+  type NewStop = ReturnType<typeof textsOf> & { day: string | null; time: string | null; town?: number | null };
 
   function textsOf(stop?: Stop) {
     return { name: stop?.name ?? "", address: stop?.address ?? "", note: stop?.note ?? "" };
   }
 
   /** Someone deleted it meanwhile, so this adds it as a new one. */
-  const deleted = $derived(!!stop && !planner.find(stop.id));
+  const deleted = $derived(draft.deleted);
   // svelte-ignore state_referenced_locally
   let home = $state(day);
   // Where it is, or was when it was deleted.
@@ -46,11 +54,11 @@
     if (!deleted) home = day;
   });
   /** The Day a new one is for went to the Ideas with all it had, so this goes there too. */
-  const removed = $derived((!stop || deleted) && home !== null && !open.trip!.days.some(({ id }) => id === home));
+  const removed = $derived(draft.isNew && home !== null && !open.trip!.days.some(({ id }) => id === home));
   /** What it was for is gone, but it can still be added. */
   const homeless = $derived((removed || deleted) && planner.allowed && !open.gone);
   const title = $derived.by(() => {
-    if (stop && !deleted) return day ? "Edit this stop" : "Edit this idea";
+    if (!draft.isNew) return day ? "Edit this stop" : "Edit this idea";
     const number = open.trip!.days.find(({ id }) => id === home)?.number;
     return number ? `Add a stop to Day ${number}` : "Add an idea";
   });
@@ -62,33 +70,28 @@
   const save = () =>
     saving.make(async () => {
       // Whoever keeps someone else's address keeps the Town that came with it.
-      if (stop && texts.clashes.some(({ name, keep }) => name === "address" && keep === "theirs")) {
-        town = planner.find(stop.id)?.town;
-        townBefore = town ?? null;
+      if (draft.current && texts.clashes.some(({ name, keep }) => name === "address" && keep === "theirs")) {
+        town = draft.current.town;
+        townBefore = town?.id;
       }
-      if (stop && !deleted) {
-        const saved = await texts.save(async (rewrites) => {
-          // Only what was changed here, so that someone else's change to the rest stays.
-          const changed = {
-            ...rewrites,
-            ...(time !== timeBefore && { time: time || null }),
-            ...((rewrites.address || town?.id !== townBefore?.id) && { town: place() }),
-          };
-          if (Object.keys(changed).length) await open.write("PATCH", `/stops/${stop.id}`, changed);
-        });
-        if (!saved) return;
-      } else {
-        // Through the texts, as someone may have been choosing between two versions of one.
-        await texts.save(() =>
-          open.write("POST", "/stops", {
-            day: removed ? null : home,
-            time: time || null,
-            ...texts.now,
-            town: place(),
-          }),
-        );
-      }
-      planner.writing = undefined;
+      const saved = await texts.save(async (rewrites) => {
+        if (draft.isNew) {
+          const now: NewStop = { day: removed ? null : home, time: time || null, ...texts.now, town: place() };
+          const as = await draft.add(now, (what, key) => open.write("POST", "/stops", what, key));
+          if (!as) return;
+          // It was there since an earlier try, so what was written after that is a change.
+          texts.startFrom(as);
+          [timeBefore, townBefore, rewrites] = [as.time ?? "", as.town ?? undefined, texts.rewrites];
+        }
+        // Only what was changed here, so that someone else's change to the rest stays.
+        const changed = {
+          ...rewrites,
+          ...(time !== timeBefore && { time: time || null }),
+          ...((rewrites.address || town?.id !== townBefore) && { town: place() }),
+        };
+        if (Object.keys(changed).length) await draft.change((id) => open.write("PATCH", `/stops/${id}`, changed));
+      });
+      if (saved) planner.writing = undefined;
     });
 </script>
 
@@ -96,7 +99,8 @@
   {title}
   bind:open={() => true, () => (planner.writing = undefined)}
   onsubmit={save}
-  typed={texts.typed || time !== timeBefore || town?.id !== townBefore?.id}
+  typed={texts.typed || time !== timeBefore || town?.id !== townBefore}
+  busy={saving.busy}
 >
   {#if saving.failed === "invalid"}
     <Problem>It needs a name, on one line.</Problem>
@@ -122,7 +126,7 @@
   {/if}
   {#snippet actions()}
     <button type="submit" class="accent">
-      {texts.clashes.length ? "Keep this" : stop && !deleted ? "Save" : "Add it"}
+      {texts.clashes.length ? "Keep this" : draft.isNew ? "Add it" : "Save"}
     </button>
   {/snippet}
 </Dialog>

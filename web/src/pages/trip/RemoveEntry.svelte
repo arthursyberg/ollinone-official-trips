@@ -17,7 +17,7 @@
     });
 </script>
 
-<Dialog title="Remove this {what}?" bind:open={() => true, () => onclose(false)} onsubmit={remove}>
+<Dialog title="Remove this {what}?" bind:open={() => true, () => onclose(false)} onsubmit={remove} busy={removing.busy}>
   {#if removing.failed}<Problem retry={removing.again}>The {what} wasn’t removed.</Problem>{/if}
   <p>
     {#if !entry.mine}{creditOf(entry)} added it.{/if}

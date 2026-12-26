@@ -3,6 +3,7 @@
   import { api, Refused } from "../api.ts";
   import { Attempt } from "../attempt.svelte.ts";
   import { dateOf, dayAndMonth } from "../dates.svelte.ts";
+  import Busy from "../parts/Busy.svelte";
   import Empty from "../parts/Empty.svelte";
   import Greetings from "../parts/Greetings.svelte";
   import Loading from "../parts/Loading.svelte";
@@ -40,6 +41,7 @@
 <Page title="Recently deleted">
   <h1>Recently deleted</h1>
   {#if restoring.failed}<Problem retry={restoring.again}>The trip wasn’t brought back.</Problem>{/if}
+  <Busy busy={restoring.busy} />
   {#if late}<Problem>That trip can’t be brought back any more.</Problem>{/if}
   {#if loading.failed}
     <Problem retry={loading.again}>Your deleted trips couldn’t be loaded.</Problem>

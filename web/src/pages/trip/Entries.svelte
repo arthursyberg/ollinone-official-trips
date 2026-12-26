@@ -170,13 +170,7 @@
 <PhotoViewer {photos} bind:shown />
 
 {#if writing && (mayChange(trip) || typed.any)}
-  <EntryForm
-    {open}
-    entry={edited}
-    now={entries?.find(({ id }) => id === edited?.id)}
-    load={reload}
-    onclose={() => (writing = undefined)}
-  />
+  <EntryForm {open} entry={edited} {entries} load={reload} onclose={() => (writing = undefined)} />
 {/if}
 {#if moving && trip.role === "owner"}
   <MoveEntry

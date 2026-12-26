@@ -3,13 +3,12 @@
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Router,
     extract::{FromRequestParts, State},
     http::{StatusCode, request::Parts},
     routing::{delete, post},
 };
 use serde::Deserialize;
-use serde_json::{Value, json};
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
@@ -18,6 +17,7 @@ use crate::{
     app::App,
     error::Error,
     input::Body,
+    once::{Added, Once},
     order,
 };
 
@@ -65,11 +65,16 @@ struct NewDay {
 
 async fn add(
     ToChange(trip): ToChange,
+    once: Once,
     State(app): State<Arc<App>>,
     Body(new): Body<NewDay>,
-) -> Result<(StatusCode, Json<Value>), Error> {
+) -> Result<Added, Error> {
     let mut changes = app.database.begin().await?;
     let days = lock(&mut changes, trip).await?;
+    let day = Uuid::new_v4();
+    if let Some(before) = once.added(&mut changes, Some(trip), day).await? {
+        return Ok(Added(before));
+    }
     let position = match new.before {
         Some(before) => days.iter().find(|(id, _)| *id == before).ok_or(Error::NotFound)?.1,
         None => days.last().map_or(1, |(_, position)| position + 1),
@@ -82,10 +87,11 @@ async fn add(
         .bind(position)
         .execute(&mut *changes)
         .await?;
-    let day: Uuid = sqlx::query_scalar("INSERT INTO days (trip_id, position) VALUES ($1, $2) RETURNING id")
+    sqlx::query("INSERT INTO days (id, trip_id, position) VALUES ($1, $2, $3)")
+        .bind(day)
         .bind(trip)
         .bind(position)
-        .fetch_one(&mut *changes)
+        .execute(&mut *changes)
         .await?;
     if new.before.is_some() {
         // The Days from here on are a day later now, and Bookings are not.
@@ -103,7 +109,7 @@ async fn add(
     }
     order::follow_dates(&mut changes, trip).await?;
     changes.commit().await?;
-    Ok((StatusCode::CREATED, Json(json!({ "id": day }))))
+    Ok(Added(day))
 }
 
 async fn remove(ToChange(trip): ToChange, DayId(day): DayId, State(app): State<Arc<App>>) -> Result<StatusCode, Error> {

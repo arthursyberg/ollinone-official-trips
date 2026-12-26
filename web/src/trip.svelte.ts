@@ -1,5 +1,5 @@
 import { AddingPhotos } from "./adding.svelte.ts";
-import { api, Refused } from "./api.ts";
+import { api, Refused, upload } from "./api.ts";
 import { latest } from "./latest.ts";
 import { follow } from "./live.ts";
 import type { Look } from "./look.ts";
@@ -194,10 +194,10 @@ export class OpenTrip {
    * Trip as it is then. Call it in an `Attempt`: it throws if nothing changed.
    * It doesn't if the User lost the Trip or their role, which the page says.
    */
-  change = async <Answer = void>(method: string, path: string, body?: unknown): Promise<Answer | undefined> => {
+  change = async (method: string, path: string, body?: unknown, key?: string): Promise<void> => {
     this.refused = false;
     try {
-      return await this.write<Answer>(method, path, body);
+      await this.write(method, path, body, key);
     } catch (error) {
       if (error instanceof Refused && error.code === "forbidden") this.refused = true;
       // Someone removed what this was about, which the page is about to show.
@@ -207,13 +207,26 @@ export class OpenTrip {
 
   /**
    * The same for what someone typed: it throws whatever the reason, so that the
-   * form can stay and say it with a pages/trip/NotSaved.svelte.
+   * form can stay and say it with a pages/trip/NotSaved.svelte. Something new
+   * needs a `key`, which a `Once` or a `Draft` from once.svelte.ts has.
    */
-  write = async <Answer = void>(method: string, path: string, body?: unknown): Promise<Answer> => {
+  write = <Answer = void>(method: string, path: string, body?: unknown, key?: string): Promise<Answer> =>
+    this.#andLoad(api<Answer>(method, this.#path + path, body, { key }));
+
+  /** The same for a file. */
+  send = <Answer>(path: string, file: Blob, key: string): Promise<Answer> =>
+    this.#andLoad(upload<Answer>(this.#path + path, file, key));
+
+  async #andLoad<Answer>(asked: Promise<Answer>): Promise<Answer> {
     try {
-      return await api<Answer>(method, this.#path + path, body);
-    } finally {
+      const answer = await asked;
       await this.load();
+      return answer;
+    } catch (error) {
+      const loaded = this.load();
+      // If nothing comes back now, that wouldn't either, and someone waits to hear so.
+      if (!(error instanceof Refused && error.code === "offline")) await loaded;
+      throw error;
     }
-  };
+  }
 }

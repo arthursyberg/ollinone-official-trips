@@ -7,14 +7,12 @@
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Router,
     extract::{DefaultBodyLimit, FromRequest, Multipart, Request, State, multipart::Field},
-    http::StatusCode,
     response::Response,
     routing::{get, post},
 };
 use serde::Deserialize;
-use serde_json::{Value, json};
 use tokio::time;
 use uuid::Uuid;
 
@@ -24,6 +22,7 @@ use crate::{
     error::Error,
     files::{self, New, PATIENCE},
     guard::SignedIn,
+    once::{Added, Once},
     photo::LARGEST_UPLOAD,
     routes::journal::{self, NewEntry, Photo, PhotoId, Place},
     town::Town,
@@ -43,9 +42,6 @@ pub fn routes() -> Router<Arc<App>> {
 
 #[derive(Deserialize)]
 struct NewPhoto {
-    /// The page picks one, so that sending a photo again, because the answer
-    /// was lost, doesn't add it twice.
-    id: Option<Uuid>,
     #[serde(flatten)]
     place: Place,
     #[serde(default)]
@@ -57,9 +53,10 @@ struct NewPhoto {
 async fn add(
     ToChange(trip): ToChange,
     SignedIn(user): SignedIn,
+    once: Once,
     State(app): State<Arc<App>>,
     request: Request,
-) -> Result<(StatusCode, Json<Value>), Error> {
+) -> Result<Added, Error> {
     let arriving = app.darkroom.arriving.acquire().await?;
     let mut form = Multipart::from_request(request, &app)
         .await
@@ -74,10 +71,8 @@ async fn add(
 
     // An upload takes a while, and this may have changed.
     access::may_still_change(&app, &user, trip).await?;
-    let id = new.id.unwrap_or_else(Uuid::new_v4);
     let mut files = New::for_trip(&app, trip);
     let entry = NewEntry {
-        id,
         author: &user.id,
         place: new.place,
         text,
@@ -88,13 +83,14 @@ async fn add(
             height: remade.height,
         }),
     };
-    if let Some(changes) = journal::insert(&app, trip, entry).await? {
+    let (id, changes) = journal::insert(&app, trip, once, entry).await?;
+    if let Some(changes) = changes {
         files.write(LARGE, &remade.large).await?;
         files.write(SMALL, &remade.small).await?;
         files.keep();
         changes.commit().await?;
     }
-    Ok((StatusCode::CREATED, Json(json!({ "id": id }))))
+    Ok(Added(id))
 }
 
 /// The next part of the form, which has to have this name.

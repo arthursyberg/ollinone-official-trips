@@ -5,14 +5,13 @@
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Router,
     extract::{FromRequestParts, State},
     http::{StatusCode, request::Parts},
     routing::{patch, post, put},
 };
 use chrono::{Days, NaiveDate, TimeDelta};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use sqlx::{FromRow, Postgres, Transaction, types};
 use uuid::Uuid;
 
@@ -22,6 +21,7 @@ use crate::{
     error::Error,
     files,
     input::{self, Body, Rewrite, TimeOfDay, given},
+    once::{Added, Once},
     order::{self, Place},
     plan::{Moment, Which},
     routes::days,
@@ -421,9 +421,10 @@ struct NewBooking {
 
 async fn add(
     ToChange(trip): ToChange,
+    once: Once,
     State(app): State<Arc<App>>,
     Body(new): Body<NewBooking>,
-) -> Result<(StatusCode, Json<Value>), Error> {
+) -> Result<Added, Error> {
     let kind = new.kind;
     let name = input::line(&new.name, LONGEST_NAME)?;
     let address = town::address(&new.address)?;
@@ -446,6 +447,10 @@ async fn add(
 
     let mut changes = app.database.begin().await?;
     days::lock(&mut changes, trip).await?;
+    let booking = Uuid::new_v4();
+    if let Some(before) = once.added(&mut changes, Some(trip), booking).await? {
+        return Ok(Added(before));
+    }
     let bookings: i64 = sqlx::query_scalar("SELECT count(*) FROM bookings WHERE trip_id = $1")
         .bind(trip)
         .fetch_one(&mut *changes)
@@ -453,12 +458,12 @@ async fn add(
     if bookings >= MOST_BOOKINGS {
         return Err(Error::Conflict("too_many_bookings"));
     }
-    let booking: Uuid = sqlx::query_scalar(
-        "INSERT INTO bookings (trip_id, kind, name, starts_on, start_time, ends_on, end_time,
+    sqlx::query(
+        "INSERT INTO bookings (id, trip_id, kind, name, starts_on, start_time, ends_on, end_time,
              address, town, end_address, end_town, confirmation, day_one)
-         SELECT id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, starts_on FROM trips WHERE id = $1
-         RETURNING id",
+         SELECT $1, id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, starts_on FROM trips WHERE id = $2",
     )
+    .bind(booking)
     .bind(trip)
     .bind(kind)
     .bind(name)
@@ -471,12 +476,12 @@ async fn add(
     .bind(end_address)
     .bind(end_town)
     .bind(confirmation)
-    .fetch_one(&mut *changes)
+    .execute(&mut *changes)
     .await?;
     is_for(&mut changes, trip, booking, &new.travelers).await?;
     arrange(&mut changes, trip, booking, when).await?;
     changes.commit().await?;
-    Ok((StatusCode::CREATED, Json(json!({ "id": booking }))))
+    Ok(Added(booking))
 }
 
 /// What changes about a Booking. The rest stays as it is.

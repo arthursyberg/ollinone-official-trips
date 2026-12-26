@@ -38,7 +38,7 @@
     });
 </script>
 
-<Dialog title="Change the look" bind:open={shown} onsubmit={save}>
+<Dialog title="Change the look" bind:open={shown} onsubmit={save} busy={saving.busy}>
   {#if saving.failed}<Problem retry={saving.again}>The look wasn’t saved.</Problem>{/if}
   <figure aria-label="Preview"><Greetings {look} name={trip.name} photos={inLettersOf(trip)} /></figure>
   <Choices label="Colors" options={colorSets} bind:value={look.colors}>

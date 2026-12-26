@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, lose, test } from "./harness/index.ts";
+import { expect, lose, loseAnswer, test } from "./harness/index.ts";
 import { expectNoMetadata, Maine, partsOf, photo } from "./harness/journal.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
@@ -218,13 +218,7 @@ test("a photo whose answer was lost is added once", async ({ signIn, open }) => 
   const nora = await signIn("Nora");
   const maine = await Maine.start(nora);
   const page = await open(nora, `${maine.page}/journal`);
-  let lost = false;
-  await page.route("**/photos", async (route) => {
-    if (lost || route.request().method() !== "POST") return route.fallback();
-    lost = true;
-    await route.fetch();
-    return route.abort();
-  });
+  await loseAnswer(page, "POST", "**/photos");
   await pick(page, "first-day.jpg");
   await ready(page);
   await button(panel(page), "Add to the journal").click();

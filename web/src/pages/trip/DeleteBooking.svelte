@@ -22,7 +22,7 @@
     });
 </script>
 
-<Dialog title="Delete {booking.name}?" bind:open={() => true, onclose} onsubmit={remove}>
+<Dialog title="Delete {booking.name}?" bind:open={() => true, onclose} onsubmit={remove} busy={deleting.busy}>
   {#if deleting.failed}<Problem retry={deleting.again}>{booking.name} wasn’t deleted.</Problem>{/if}
   <p>
     It goes from every day for everyone who sees this trip{booking.private?.files.length ? ", with its files" : ""}, and

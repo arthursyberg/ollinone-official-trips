@@ -4,6 +4,7 @@
   import { Attempt } from "../../attempt.svelte.ts";
   import { ends, goesElsewhere, kinds } from "../../booking.ts";
   import { reach } from "../../dates.svelte.ts";
+  import { Draft, Once, type Added } from "../../once.svelte.ts";
   import AddressAndTown from "../../parts/AddressAndTown.svelte";
   import BothVersions from "../../parts/BothVersions.svelte";
   import Choices from "../../parts/Choices.svelte";
@@ -33,16 +34,11 @@
     too_many_files: "A booking can have 20 files at most.",
   };
 
-  // svelte-ignore state_referenced_locally (a new one gets its id once it is saved)
-  let id = $state(booking?.id);
-  const current = $derived(open.trip!.bookings.find((other) => other.id === id));
   // svelte-ignore state_referenced_locally
-  let known = $state(!!booking);
-  $effect.pre(() => {
-    if (current) known = true;
-  });
+  const draft = new Draft<Booking, NewBooking>(booking?.id, (id) => open.trip!.bookings.find((one) => one.id === id));
+  const current = $derived(draft.current);
   /** Someone deleted it meanwhile, so this adds it as a new one. */
-  const deleted = $derived(!!id && known && !current);
+  const deleted = $derived(draft.deleted);
 
   const textsOf = (booking?: Booking) => ({
     name: booking?.name ?? "",
@@ -66,11 +62,14 @@
 
   // Someone else's change leaves alone what is typed here.
   // svelte-ignore state_referenced_locally
-  let texts = $state.raw(new Texts(textsOf(booking), latest));
+  const texts = new Texts(textsOf(booking), latest);
   // svelte-ignore state_referenced_locally
   let before = $state.raw(restOf(booking));
   // svelte-ignore state_referenced_locally
   let now = $state(restOf(booking));
+
+  /** What the server gets of a new one. */
+  type NewBooking = ReturnType<typeof textsOf> & Record<keyof Rest, unknown>;
 
   const text = $derived(ends[now.kind]);
   const stored = $derived(deleted ? [] : (current?.private?.files ?? []));
@@ -88,12 +87,14 @@
   }
   const parts = Object.keys(restOf()) as (keyof Rest)[];
 
-  interface Added {
+  interface AddedFile {
     file: File;
+    /** So that sending it again adds it once. */
+    once: Once<File>;
     /** Why it can't be added. */
     problem?: string;
   }
-  let adding = $state.raw<Added[]>([]);
+  let adding = $state.raw<AddedFile[]>([]);
   /** The ids of the files to remove. */
   let removing = $state.raw<string[]>([]);
   /** The name of the file that is on its way. */
@@ -103,6 +104,7 @@
     const input = event.currentTarget as HTMLInputElement;
     const picked = [...input.files!].map((file) => ({
       file,
+      once: new Once<File>(),
       problem: file.size > LARGEST ? refusals.too_large : undefined,
     }));
     adding = [...adding, ...picked];
@@ -124,22 +126,32 @@
       if (name === "address") now.town = (before = { ...before, town: current.town }).town;
       if (name === "endAddress") now.endTown = (before = { ...before, endTown: current.endTown }).endTown;
     }
-    if (id && !deleted) {
-      return texts.save(async (rewrites) => {
-        // Only what was changed here, so that someone else's change to the rest stays.
-        const changed: Record<string, unknown> = { ...rewrites };
-        for (const part of parts) if (isChanged(part)) changed[part] = sent(part);
-        if (rewrites.address) changed.town = sent("town");
-        if (rewrites.endAddress) changed.endTown = sent("endTown");
-        if (Object.keys(changed).length) await open.write("PATCH", `/bookings/${id}`, changed);
-      });
-    }
-    return texts.save(async () => {
-      const rest = Object.fromEntries(parts.map((part) => [part, sent(part)]));
-      const made = await open.write<{ id: string }>("POST", "/bookings", { ...rest, ...texts.now });
-      // Its files went with the one that was deleted.
-      [id, known, removing] = [made.id, false, []];
+    return texts.save(async (rewrites) => {
+      if (draft.isNew) {
+        const rest = Object.fromEntries(parts.map((part) => [part, sent(part)])) as Record<keyof Rest, unknown>;
+        const what = { ...rest, ...texts.now };
+        const as = await draft.add(what, (what, key) => open.write("POST", "/bookings", what, key));
+        // Its files went with the one that was deleted.
+        removing = [];
+        if (!as) return;
+        // It was there since an earlier try, so what was written after that is a change.
+        texts.startFrom(as);
+        rewrites = texts.rewrites;
+        const changed = parts.filter((part) => JSON.stringify(as[part]) !== JSON.stringify(rest[part]));
+        await change({ ...rewrites, ...Object.fromEntries(changed.map((part) => [part, rest[part]])) });
+        return;
+      }
+      // Only what was changed here, so that someone else's change to the rest stays.
+      const changed: Record<string, unknown> = { ...rewrites };
+      for (const part of parts) if (isChanged(part)) changed[part] = sent(part);
+      if (rewrites.address) changed.town = sent("town");
+      if (rewrites.endAddress) changed.endTown = sent("endTown");
+      await change(changed);
     });
+  }
+
+  async function change(changed: Record<string, unknown>) {
+    if (Object.keys(changed).length) await draft.change((id) => open.write("PATCH", `/bookings/${id}`, changed));
   }
 
   const save = () =>
@@ -148,12 +160,12 @@
       // That much is saved, whatever happens to the files.
       if (current) [now.town, now.endTown] = [current.town, current.endTown];
       before = { ...now, travelers: [...now.travelers] };
-      texts = new Texts({ ...texts.now }, latest);
+      texts.startFrom(texts.now);
 
       let refused = false;
       try {
         for (const file of removing) {
-          await open.write("DELETE", `/bookings/${id}/files/${file}`).catch((error) => {
+          await open.write("DELETE", `/bookings/${draft.id}/files/${file}`).catch((error) => {
             // Someone else was faster.
             if (!(error instanceof Refused && error.code === "not_found")) throw error;
           });
@@ -163,12 +175,13 @@
           const { file } = added;
           sending = file.name;
           try {
-            await open.write("POST", `/bookings/${id}/files?name=${encodeURIComponent(file.name)}`, file);
+            const path = `/bookings/${draft.id}/files?name=${encodeURIComponent(file.name)}`;
+            await added.once.add(file, (file, key) => open.send<Added>(path, file, key));
             adding = adding.filter((other) => other !== added);
           } catch (error) {
             const problem = error instanceof Refused ? refusals[error.code] : undefined;
             if (!problem) throw error;
-            adding = adding.map((other) => (other === added ? { file, problem } : other));
+            adding = adding.map((other) => (other === added ? { ...added, problem } : other));
             refused = true;
           }
         }
@@ -199,9 +212,10 @@
 {/snippet}
 
 <Dialog
-  title={id && !deleted ? "Edit this booking" : "Add a booking"}
+  title={draft.isNew ? "Add a booking" : "Edit this booking"}
   bind:open={() => true, onclose}
   onsubmit={save}
+  busy={saving.busy && !sending}
   typed={texts.typed || parts.some(isChanged) || adding.length > 0 || removing.length > 0}
 >
   {#if saving.failed === "invalid"}
@@ -305,7 +319,7 @@
   <p role="status">{sending ? `Adding ${sending}…` : ""}</p>
   {#snippet actions()}
     <button type="submit" class="accent" disabled={saving.busy}>
-      {texts.clashes.length ? "Keep this" : id && !deleted ? "Save" : "Add it"}
+      {texts.clashes.length ? "Keep this" : draft.isNew ? "Add it" : "Save"}
     </button>
   {/snippet}
 </Dialog>

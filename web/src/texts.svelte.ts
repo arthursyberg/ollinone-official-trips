@@ -31,14 +31,28 @@ export class Texts<Name extends string> {
     this.#latest = latest;
   }
 
-  /** Those that aren't what the form started with. */
+  /** Those that aren't what the form started with. The server drops the space around them. */
   get #changed(): Name[] {
-    return (Object.keys(this.#was) as Name[]).filter((name) => this.now[name] !== this.#was[name]);
+    return (Object.keys(this.#was) as Name[]).filter((name) => this.now[name].trim() !== this.#was[name].trim());
   }
 
   /** Whether anything would be lost with the form. */
   get typed(): boolean {
     return this.#changed.length > 0;
+  }
+
+  /** What there is to save. */
+  get rewrites(): Rewrites<Name> {
+    const rewrites: Rewrites<Name> = {};
+    for (const name of this.#changed) rewrites[name] = { was: this.#was[name], now: this.now[name] };
+    return rewrites;
+  }
+
+  /** They are stored like this, as something new that was just added. From here on, they are changed. */
+  startFrom(stored: Record<Name, string>) {
+    // As the server stores them: `text` in src/input.rs.
+    for (const name of Object.keys(this.#was) as Name[]) this.#was[name] = stored[name].trim();
+    this.clashes = [];
   }
 
   /**
@@ -52,10 +66,8 @@ export class Texts<Name extends string> {
       this.#was[name] = theirs;
       if (keep === "theirs") this.now[name] = theirs;
     }
-    const rewrites: Rewrites<Name> = {};
-    for (const name of this.#changed) rewrites[name] = { was: this.#was[name], now: this.now[name] };
     try {
-      await send(rewrites);
+      await send(this.rewrites);
       return true;
     } catch (error) {
       if (!(error instanceof Refused && error.code === "text_changed")) throw error;

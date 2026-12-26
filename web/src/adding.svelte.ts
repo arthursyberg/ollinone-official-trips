@@ -1,4 +1,5 @@
 import { api, Refused, upload } from "./api.ts";
+import { Once, type Added } from "./once.svelte.ts";
 import { shrink, Unreadable } from "./shrink.ts";
 import { takenOf } from "./taken.ts";
 import { at } from "./today.ts";
@@ -15,8 +16,9 @@ export interface Where {
 
 /** A photo that someone picked, until it is in the Journal. */
 export interface NewPhoto {
-  /** What its entry will be called, so that sending it twice adds it once. */
   id: string;
+  /** The id of its entry, once it is added. */
+  entry: string;
   /** What the file is called, which stays in this browser. */
   name: string;
   file: File;
@@ -34,6 +36,16 @@ export interface NewPhoto {
   where: Where;
   /** Someone chose where it goes, so that isn't a suggestion any more. */
   chosen: boolean;
+  once: Once<Sent>;
+  /** Its entry is somewhere else still. */
+  moves: boolean;
+}
+
+/** Where a photo goes, as the server gets it. */
+interface Sent {
+  day: string;
+  stop: string | null;
+  town: number | null;
 }
 
 /** Photos that go to the same place for the same reason. */
@@ -106,8 +118,9 @@ export class AddingPhotos {
   pick(files: Iterable<File>): Promise<void> {
     for (const file of files) {
       this.photos.push({
-        ...{ id: crypto.randomUUID(), name: file.name, file, state: "waiting", why: "", done: 0 },
+        ...{ id: crypto.randomUUID(), entry: "", name: file.name, file, state: "waiting", why: "", done: 0 },
         ...{ preview: "", date: null, time: "", where: { day: this.#likely(), stop: null, town: null }, chosen: false },
+        ...{ once: new Once<Sent>(), moves: false },
       });
     }
     return this.#prepare();
@@ -140,12 +153,24 @@ export class AddingPhotos {
 
   async #send(photo: NewPhoto) {
     const { day, stop, town } = this.#now(photo.where);
-    const form = new FormData();
-    form.set("entry", JSON.stringify({ id: photo.id, day, stop, town: town?.id ?? null }));
-    form.set("photo", photo.photo!);
+    const send = (sent: Sent, key: string) => {
+      const form = new FormData();
+      form.set("entry", JSON.stringify(sent));
+      form.set("photo", photo.photo!);
+      return upload<Added>(`${this.#path}/photos`, form, key, (done) => (photo.done = done));
+    };
     Object.assign(photo, { state: "sending", why: "", done: 0 });
     try {
-      await upload(`${this.#path}/photos`, form, (done) => (photo.done = done));
+      const place = { day, stop, town: town?.id ?? null };
+      if (!photo.entry) {
+        const { id, as } = await photo.once.add(place, send);
+        photo.entry = id;
+        photo.moves = !!as;
+      }
+      // It was there since an earlier try, and someone chose another place for it after that.
+      if (photo.moves) {
+        await api("PATCH", `${this.#path}/journal/${photo.entry}`, { place: { day, stop }, town: place.town });
+      }
       photo.state = "added";
     } catch (error) {
       if (!(error instanceof Refused)) throw error;

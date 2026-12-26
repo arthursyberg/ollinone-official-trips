@@ -23,6 +23,9 @@ pub async fn keep_erasing(app: Arc<App>) {
         if let Err(error) = old_trips(&app).await {
             tracing::error!("erasing deleted Trips: {error:#}");
         }
+        if let Err(error) = old_keys(&app).await {
+            tracing::error!("erasing old keys: {error:#}");
+        }
         tokio::select! {
             () = time::sleep(EVERY) => {}
             () = app.clock.moved() => {}
@@ -73,6 +76,15 @@ pub async fn user(app: &App, id: &str) -> anyhow::Result<()> {
         .await?;
     changes.commit().await?;
     files::sweep(app).await
+}
+
+/// Erases by which keys pages sent something, once none sends it again.
+async fn old_keys(app: &App) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM once WHERE sent_at <= $1")
+        .bind(app.clock.now() - KEPT)
+        .execute(&app.database)
+        .await?;
+    Ok(())
 }
 
 async fn old_trips(app: &App) -> anyhow::Result<()> {

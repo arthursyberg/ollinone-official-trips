@@ -3,6 +3,7 @@
   import { Attempt } from "../../attempt.svelte.ts";
   import { clock, ends, kinds, question, whoFor } from "../../booking.ts";
   import { short } from "../../dates.svelte.ts";
+  import Busy from "../../parts/Busy.svelte";
   import CopyNumber from "../../parts/CopyNumber.svelte";
   import Icon from "../../parts/Icon.svelte";
   import Menu from "../../parts/Menu.svelte";
@@ -54,11 +55,14 @@
   <div class="sides">
     <p class="kind deep">{kinds[booking.kind]}</p>
     <div class="body">
-      {#if settling.failed === "moved_again"}
+      {#if !booking.check}
+        <!-- It was saved after all, or by someone else. -->
+      {:else if settling.failed === "moved_again"}
         <Problem>Someone moved the trip again meanwhile, so please look once more.</Problem>
       {:else if settling.failed}
         <Problem retry={settle}>That wasn’t saved.</Problem>
       {/if}
+      <Busy busy={settling.busy} />
       <header>
         <h3 id="booking-{booking.id}" tabindex="-1" bind:this={title}>{booking.name}</h3>
         {#if mayChange(trip)}

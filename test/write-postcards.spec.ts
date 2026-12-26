@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, lose, test } from "./harness/index.ts";
+import { expect, lose, loseAnswer, test } from "./harness/index.ts";
 import { Maine, photo } from "./harness/journal.ts";
 import { fontsOf, pictureOf, standInPhotos } from "./harness/pictures.ts";
 import { AFTER, coast, postcards, writeCard } from "./harness/postcards.ts";
@@ -183,13 +183,7 @@ test("a card whose answer was lost is saved once, and nothing typed is lost", as
   await card(page, "Camden").click();
   await button(viewer(page), "Write this postcard").click();
   await form(page).getByLabel("Message").fill("Pie");
-  let lost = false;
-  await page.route("**/postcards", async (route) => {
-    if (lost || route.request().method() !== "POST") return route.fallback();
-    lost = true;
-    await route.fetch();
-    await route.abort();
-  });
+  await loseAnswer(page, "POST", "**/postcards");
   await button(form(page), "Save").click();
   await expect(form(page).getByRole("alert")).toBeVisible();
   await expect(form(page).getByLabel("Message")).toHaveValue("Pie");

@@ -14,7 +14,7 @@ use axum::{
     routing::{get, patch},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use sqlx::{FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
@@ -25,6 +25,7 @@ use crate::{
     files,
     guard::SignedIn,
     input::{self, Body, Rewrite, given},
+    once::{Added, Once},
     routes::days,
     town::Town,
     users::User,
@@ -151,7 +152,6 @@ pub struct Photo {
 
 /// An entry to add. `text` is checked already.
 pub struct NewEntry<'a> {
-    pub id: Uuid,
     pub author: &'a str,
     pub place: Place,
     pub text: String,
@@ -159,12 +159,20 @@ pub struct NewEntry<'a> {
     pub photo: Option<Photo>,
 }
 
-/// Puts an entry on a Trip, and gives the changes to commit. There are none if
-/// the same author added one with this id already, as when a page tries again
-/// because the answer was lost.
-pub async fn insert(app: &App, trip: Uuid, new: NewEntry<'_>) -> Result<Option<Transaction<'static, Postgres>>, Error> {
+/// Puts an entry on a Trip, and gives its id and the changes to commit. There
+/// are none if this request added it before.
+pub async fn insert(
+    app: &App,
+    trip: Uuid,
+    once: Once,
+    new: NewEntry<'_>,
+) -> Result<(Uuid, Option<Transaction<'static, Postgres>>), Error> {
     let mut changes = app.database.begin().await?;
     let days = days::lock(&mut changes, trip).await?;
+    let id = Uuid::new_v4();
+    if let Some(before) = once.added(&mut changes, Some(trip), id).await? {
+        return Ok((before, None));
+    }
     let place = new.place.now(&mut changes, trip, &days).await?;
     let entries: i64 = sqlx::query_scalar("SELECT count(*) FROM entries WHERE trip_id = $1")
         .bind(trip)
@@ -173,11 +181,11 @@ pub async fn insert(app: &App, trip: Uuid, new: NewEntry<'_>) -> Result<Option<T
     if entries >= MOST_ENTRIES {
         return Err(Error::Conflict("too_many_entries"));
     }
-    let added = sqlx::query(
+    sqlx::query(
         "INSERT INTO entries (id, trip_id, day_id, stop_id, author_id, text, town, photo, width, height)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (id) DO NOTHING",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
     )
-    .bind(new.id)
+    .bind(id)
     .bind(trip)
     .bind(place.day)
     .bind(place.stop)
@@ -188,20 +196,8 @@ pub async fn insert(app: &App, trip: Uuid, new: NewEntry<'_>) -> Result<Option<T
     .bind(new.photo.as_ref().map(|photo| i32::from(photo.width)))
     .bind(new.photo.as_ref().map(|photo| i32::from(photo.height)))
     .execute(&mut *changes)
-    .await?
-    .rows_affected()
-        > 0;
-    if !added {
-        let theirs: bool =
-            sqlx::query_scalar("SELECT EXISTS (SELECT FROM entries WHERE id = $1 AND trip_id = $2 AND author_id = $3)")
-                .bind(new.id)
-                .bind(trip)
-                .bind(new.author)
-                .fetch_one(&mut *changes)
-                .await?;
-        return if theirs { Ok(None) } else { Err(Error::Invalid) };
-    }
-    Ok(Some(changes))
+    .await?;
+    Ok((id, Some(changes)))
 }
 
 /// What a note says, or a photo shows. Only a photo may go without words.
@@ -223,22 +219,22 @@ struct NewNote {
 async fn add(
     ToChange(trip): ToChange,
     SignedIn(user): SignedIn,
+    once: Once,
     State(app): State<Arc<App>>,
     Body(new): Body<NewNote>,
-) -> Result<(StatusCode, Json<Value>), Error> {
-    let id = Uuid::new_v4();
+) -> Result<Added, Error> {
     let note = NewEntry {
-        id,
         author: &user.id,
         place: new.place,
         text: text(&new.text, false)?,
         town: None,
         photo: None,
     };
-    if let Some(changes) = insert(&app, trip, note).await? {
+    let (id, changes) = insert(&app, trip, once, note).await?;
+    if let Some(changes) = changes {
         changes.commit().await?;
     }
-    Ok((StatusCode::CREATED, Json(json!({ "id": id }))))
+    Ok(Added(id))
 }
 
 pub async fn is_owner(app: &App, user: &User, trip: Uuid) -> sqlx::Result<bool> {

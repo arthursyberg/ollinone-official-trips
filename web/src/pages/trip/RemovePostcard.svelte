@@ -16,7 +16,7 @@
     });
 </script>
 
-<Dialog title="Remove this postcard?" bind:open={() => true, onclose} onsubmit={remove}>
+<Dialog title="Remove this postcard?" bind:open={() => true, onclose} onsubmit={remove} busy={removing.busy}>
   {#if removing.failed}<Problem retry={removing.again}>The postcard wasn’t removed.</Problem>{/if}
   <p>
     {#if !card.mine}It is {fromWhom(card)}.{/if}

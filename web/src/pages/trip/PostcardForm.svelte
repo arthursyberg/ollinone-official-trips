@@ -8,6 +8,7 @@
   import { Attempt } from "../../attempt.svelte.ts";
   import { altOf, isPhoto, photoAt, type Entry, type PhotoEntry } from "../../journal.ts";
   import { lettersIn } from "../../lettering.svelte.ts";
+  import { Draft } from "../../once.svelte.ts";
   import BothVersions from "../../parts/BothVersions.svelte";
   import ChoosePhotos from "../../parts/ChoosePhotos.svelte";
   import Dialog from "../../parts/Dialog.svelte";
@@ -36,17 +37,20 @@
   // Someone else's change leaves alone what is done here.
   // svelte-ignore state_referenced_locally
   const [town, before] = [card.town, another ? { ...card, id: null, message: "", to: "", photos: [] } : card];
-  /** Picked here, so that sending a new card twice makes one. */
-  const id = before.id ?? crypto.randomUUID();
-  const now = $derived(trip.postcards.find((card) => card.id === id));
-  const removed = $derived(!!before.id && !now);
+  type NewPostcard = { town: number; message: string; to: string; photos: string[] };
+  const draft = new Draft<Postcard, NewPostcard>(before.id ?? undefined, (id) =>
+    trip.postcards.find((card) => card.id === id),
+  );
+  const now = $derived(draft.current);
+  const removed = $derived(draft.deleted);
 
   const texts = new Texts(
     { message: before.message, to: before.to },
     () => now && { message: now.message, to: now.to },
   );
   let chosen = $state([...before.photos]);
-  const rearranged = $derived(chosen.join() !== before.photos.join());
+  let photosBefore = $state(before.photos);
+  const rearranged = $derived(chosen.join() !== photosBefore.join());
 
   let photos = $state.raw<PhotoEntry[]>();
   const loading = new Attempt();
@@ -83,11 +87,10 @@
         const taken = trip.days.find(({ date }) => date && date === photo.date);
         adding.choose([photo], { day: taken?.id ?? likely(), stop: null, town: photo.where.town ?? town });
       }
-      const ids = sent.map(({ id }) => id);
       await adding.send();
       await load();
-      const failed = adding.failed.map(({ id }) => id);
-      chosen = [...chosen, ...ids.filter((id) => !failed.includes(id))].slice(0, lettersIn(town.name));
+      const added = sent.filter(({ state }) => state === "added").map(({ entry }) => entry);
+      chosen = [...chosen, ...added].slice(0, lettersIn(town.name));
     } finally {
       picking = false;
     }
@@ -97,14 +100,20 @@
   const save = () =>
     saving.make(async () => {
       const saved = await texts.save(async (rewrites) => {
-        const { message, to } = texts.now;
         // One that someone removed can be added again, but its author has to say so.
-        if (!before.id || removed)
-          return open.write("POST", "/postcards", { id, town: town.id, message, to, photos: chosen });
+        if (draft.isNew) {
+          const now = { town: town.id, ...texts.now, photos: $state.snapshot(chosen) };
+          const as = await draft.add(now, (what, key) => open.write("POST", "/postcards", what, key));
+          if (!as) return;
+          // It was there since an earlier try, so what was done after that is a change.
+          texts.startFrom(as);
+          photosBefore = as.photos;
+          rewrites = texts.rewrites;
+        }
         const changed = { ...rewrites, ...(rearranged && { photos: chosen }) };
-        if (Object.keys(changed).length) await open.write("PATCH", `/postcards/${id}`, changed);
+        if (Object.keys(changed).length) await draft.change((id) => open.write("PATCH", `/postcards/${id}`, changed));
       });
-      if (saved) onclose(id);
+      if (saved) onclose(draft.id);
     });
 
   const small = (photo: string) => photoAt(trip.id, photo, "small");
@@ -114,6 +123,7 @@
   title="{before.id ? 'Your postcard' : 'A postcard'} from {town.name}"
   bind:open={() => true, () => onclose()}
   onsubmit={save}
+  busy={saving.busy}
   typed={texts.typed || rearranged || adding.any}
 >
   {#if removed}

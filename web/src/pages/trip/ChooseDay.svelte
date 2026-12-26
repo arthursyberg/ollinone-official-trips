@@ -33,6 +33,7 @@
   title={deleted ? stop.name : from ? "Move to another day" : "Add to a day"}
   bind:open={() => true, () => (planner.choosing = undefined)}
   onsubmit={() => planner.send(stop, day, saving)}
+  busy={saving.busy}
 >
   {#if deleted}
     <Problem>Someone deleted this {wasOn ? "stop" : "idea"}.</Problem>

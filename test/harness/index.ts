@@ -76,7 +76,7 @@ export const test = base.extend<Fixtures>({
   fullTrip: async ({}, use) => {
     await use(async (owner, name = "Maine") => {
       const ask = async (method: "get" | "post" | "put", path: string, data?: unknown) => {
-        const response = await owner.api[method](path, { data });
+        const response = await owner.api[method](path, { data, headers: { "idempotency-key": randomUUID() } });
         if (!response.ok()) throw new Error(`${method} ${path}: ${response.status()}`);
         return response.status() === 204 ? undefined : response.json();
       };
@@ -109,7 +109,7 @@ export const test = base.extend<Fixtures>({
       const photos = [(await sent.json()).id];
       await ask("put", `${trip}/letters`, { photos });
       await ask("post", `${trip}/postcards`, {
-        ...{ id: randomUUID(), town: 4979975, photos },
+        ...{ town: 4979975, photos },
         ...{ message: "Eleven sails came round the point", to: "The kitchen fridge" },
       });
       return trip;
@@ -208,6 +208,17 @@ export async function lose(page: Page, method: string, address: string | RegExp 
     if (lost || route.request().method() !== method) return route.fallback();
     lost = true;
     return route.abort();
+  });
+}
+
+/** Lets the page's next request of this method to `address` arrive, and loses the answer to it. */
+export async function loseAnswer(page: Page, method: string, address: string | RegExp = "**/api/**") {
+  let lost = false;
+  await page.route(address, async (route) => {
+    if (lost || route.request().method() !== method) return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort();
   });
 }
 

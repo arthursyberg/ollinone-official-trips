@@ -25,7 +25,9 @@
     making.make(async () => {
       const options = new URLSearchParams({ confirmations: `${confirmations && withConfirmations}` });
       if (which === "some") options.set("days", days.join());
-      const pdf = await api<Blob>("GET", `/api/trips/${trip.id}/itinerary.pdf?${options}`, undefined, PATIENCE);
+      const pdf = await api<Blob>("GET", `/api/trips/${trip.id}/itinerary.pdf?${options}`, undefined, {
+        patience: PATIENCE,
+      });
       const address = URL.createObjectURL(pdf);
       Object.assign(document.createElement("a"), { href: address, download: `${trip.name}.pdf` }).click();
       // The browser may only just have begun to save it.
@@ -34,7 +36,7 @@
     });
 </script>
 
-<Dialog title="Itinerary PDF" bind:open={shown} onsubmit={save}>
+<Dialog title="Itinerary PDF" bind:open={shown} onsubmit={save} busy={making.busy}>
   {#if making.failed === "itinerary_too_long"}
     <Problem>That’s too much for one PDF. Pick fewer days, and save the others in another one.</Problem>
   {:else if making.failed}

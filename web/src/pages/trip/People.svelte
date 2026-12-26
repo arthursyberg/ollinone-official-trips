@@ -116,7 +116,12 @@
   );
 </script>
 
-<Dialog title={trip.role === "owner" ? `Share ${trip.name}` : "Who’s going"} bind:open={shown} onsubmit={add}>
+<Dialog
+  title={trip.role === "owner" ? `Share ${trip.name}` : "Who’s going"}
+  bind:open={shown}
+  onsubmit={add}
+  busy={saving.busy}
+>
   {#if saving.failed}
     <div class="problem"><Problem retry={saving.again}>That change wasn’t saved.</Problem></div>
   {/if}

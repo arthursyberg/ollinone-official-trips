@@ -22,7 +22,7 @@
     });
 </script>
 
-<Dialog title="Delete {trip.name}?" bind:open={shown} onsubmit={remove}>
+<Dialog title="Delete {trip.name}?" bind:open={shown} onsubmit={remove} busy={deleting.busy}>
   {#if deleting.failed}<Problem retry={deleting.again}>The trip wasn’t deleted.</Problem>{/if}
   <p>
     Nobody will see this trip any more. You can bring it back for 30 days from “Recently deleted”, below your trips.

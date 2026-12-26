@@ -10,7 +10,6 @@ use axum::{
 };
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -22,6 +21,7 @@ use crate::{
     input::{self, Body, Rewrite},
     letters::{self, Letters},
     look::{Background, Colors, Look},
+    once::{Added, Once},
     order,
     plan::{self, Plan},
     postcards::{self, Postcard},
@@ -144,9 +144,10 @@ struct NewTrip {
 
 async fn make(
     SignedIn(user): SignedIn,
+    once: Once,
     State(app): State<Arc<App>>,
     Body(new): Body<NewTrip>,
-) -> Result<(StatusCode, Json<Value>), Error> {
+) -> Result<Added, Error> {
     let name = input::line(&new.name, LONGEST_NAME)?;
     let days = new.days.unwrap_or(1);
     if !(1..=MOST_DAYS).contains(&days) || !new.starts_on.is_none_or(input::is_likely) {
@@ -158,15 +159,20 @@ async fn make(
         .await?;
     let look = Look::surprise(&worn)?;
     let mut changes = app.database.begin().await?;
-    let trip: Uuid = sqlx::query_scalar(
-        "INSERT INTO trips (owner_id, name, starts_on, colors, background) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+    let trip = Uuid::new_v4();
+    if let Some(before) = once.added(&mut changes, None, trip).await? {
+        return Ok(Added(before));
+    }
+    sqlx::query(
+        "INSERT INTO trips (id, owner_id, name, starts_on, colors, background) VALUES ($1, $2, $3, $4, $5, $6)",
     )
+    .bind(trip)
     .bind(&user.id)
     .bind(name)
     .bind(new.starts_on)
     .bind(look.colors)
     .bind(look.background)
-    .fetch_one(&mut *changes)
+    .execute(&mut *changes)
     .await?;
     sqlx::query("INSERT INTO days (trip_id, position) SELECT $1, generate_series(1, $2)")
         .bind(trip)
@@ -174,7 +180,7 @@ async fn make(
         .execute(&mut *changes)
         .await?;
     changes.commit().await?;
-    Ok((StatusCode::CREATED, Json(json!({ "id": trip }))))
+    Ok(Added(trip))
 }
 
 #[derive(Deserialize)]

@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { typed as unsaved } from "../typed.svelte.ts";
+  import Busy from "./Busy.svelte";
   import Icon from "./Icon.svelte";
   import Problem from "./Problem.svelte";
 
@@ -15,11 +16,13 @@
     onsubmit?: () => void;
     /** Whether something is typed that isn't saved. The page then stays as long as the dialog does. */
     typed?: boolean;
+    /** Whether what it does is under way, which it says if that takes long. */
+    busy?: boolean;
     children: Snippet;
     /** The buttons at the bottom, the one that matters most last. Each needs its `type`. */
     actions?: Snippet;
   }
-  let { title, open = $bindable(), onsubmit, typed = false, children, actions }: Props = $props();
+  let { title, open = $bindable(), onsubmit, typed = false, busy = false, children, actions }: Props = $props();
 
   unsaved.hold(() => open && typed);
 
@@ -65,6 +68,7 @@
         {/if}
         {@render children()}
       </div>
+      <div class="busy"><Busy {busy} /></div>
       {#if actions}<div class="actions">{@render actions()}</div>{/if}
     </form>
   </dialog>
@@ -122,6 +126,11 @@
     overflow-y: auto;
     padding: 1.25rem;
     background: var(--light);
+  }
+
+  .busy {
+    flex: none;
+    padding-inline: 1.25rem;
   }
 
   .actions {

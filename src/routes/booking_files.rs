@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Router,
     body::Body,
     extract::{FromRequestParts, Query, Request, State},
     http::{HeaderValue, StatusCode, header, request::Parts},
@@ -17,7 +17,6 @@ use axum::{
 };
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
-use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
@@ -26,6 +25,7 @@ use crate::{
     error::Error,
     files::{self, Media},
     guard::SignedIn,
+    once::{Added, Once},
     routes::{bookings::BookingId, days},
 };
 
@@ -67,15 +67,19 @@ async fn add(
     ToChange(trip): ToChange,
     BookingId(booking): BookingId,
     SignedIn(user): SignedIn,
+    once: Once,
     State(app): State<Arc<App>>,
     Query(Named { name }): Query<Named>,
     body: Body,
-) -> Result<(StatusCode, Json<Value>), Error> {
+) -> Result<Added, Error> {
     let (mut file, media, size) = files::receive(&app, trip, ENDING, body, LARGEST).await?;
     // An upload takes a while, and this may have changed.
     access::may_still_change(&app, &user, trip).await?;
     let mut changes = app.database.begin().await?;
     days::lock(&mut changes, trip).await?;
+    if let Some(before) = once.added(&mut changes, Some(trip), file.id).await? {
+        return Ok(Added(before));
+    }
     let others: Option<i64> = sqlx::query_scalar(
         "SELECT (SELECT count(*) FROM booking_files WHERE booking_id = bookings.id)
          FROM bookings WHERE id = $1 AND trip_id = $2",
@@ -97,7 +101,7 @@ async fn add(
         .await?;
     file.keep();
     changes.commit().await?;
-    Ok((StatusCode::CREATED, Json(json!({ "id": file.id }))))
+    Ok(Added(file.id))
 }
 
 /// A name that says what the file is, so that it can't be saved as something

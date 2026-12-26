@@ -15,6 +15,7 @@
   title="Delete {stop.name}?"
   bind:open={() => true, () => (planner.deleting = undefined)}
   onsubmit={() => planner.remove(stop, deleting)}
+  busy={deleting.busy}
 >
   {#if deleting.failed}<Problem retry={deleting.again}>{stop.name} wasn’t deleted.</Problem>{/if}
   <p>It goes for everyone who sees this trip, and you can’t bring it back.</p>

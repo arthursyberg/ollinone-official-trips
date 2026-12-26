@@ -28,9 +28,10 @@ export async function postcards(maine: Maine, person: Person): Promise<Postcard[
 }
 
 /** Sends a new card, from Camden unless it says otherwise. */
-export const sendCard = (maine: Maine, person: Person, card: Record<string, unknown> = {}) =>
+export const sendCard = (maine: Maine, person: Person, card: Record<string, unknown> = {}, key = randomUUID()) =>
   person.api.post(`${maine.at}/postcards`, {
-    data: { id: randomUUID(), town: towns.camden, message: "", to: "", photos: [], ...card },
+    data: { town: towns.camden, message: "", to: "", photos: [], ...card },
+    headers: { "idempotency-key": key },
   });
 
 /** Writes one and gives its id. */

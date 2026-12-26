@@ -15,7 +15,6 @@ use axum::{
 };
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -26,6 +25,7 @@ use crate::{
     guard::SignedIn,
     input::{self, Body, Rewrite, given},
     look::Look,
+    once::{Added, Once},
     plan::{self, Plan},
     postcards::{self, Postcard},
     route::Route,
@@ -118,9 +118,6 @@ async fn all(State(app): State<Arc<App>>, SignedIn(user): SignedIn, zone: Zone) 
 /// Two who change the untouched one at once each get a card of their own.
 #[derive(Deserialize)]
 struct NewPostcard {
-    /// The page picks it, so that sending the card again, because the answer
-    /// was lost, doesn't make two.
-    id: Uuid,
     /// The Trip may have stopped going there while this was written, which is
     /// no reason to lose it.
     town: Town,
@@ -132,28 +129,29 @@ struct NewPostcard {
 async fn write(
     ToChange(trip): ToChange,
     SignedIn(user): SignedIn,
+    once: Once,
     State(app): State<Arc<App>>,
     Body(new): Body<NewPostcard>,
-) -> Result<(StatusCode, Json<Value>), Error> {
+) -> Result<Added, Error> {
     let (message, to) = (message(&new.message)?, addressee(&new.to)?);
     has_room_for(&new.photos)?;
     let mut changes = app.database.begin().await?;
     days::lock(&mut changes, trip).await?;
-    let postcards: i64 = sqlx::query_scalar("SELECT count(*) FROM postcards WHERE trip_id = $1 AND id <> $2")
+    let postcard = Uuid::new_v4();
+    if let Some(before) = once.added(&mut changes, Some(trip), postcard).await? {
+        return Ok(Added(before));
+    }
+    let postcards: i64 = sqlx::query_scalar("SELECT count(*) FROM postcards WHERE trip_id = $1")
         .bind(trip)
-        .bind(new.id)
         .fetch_one(&mut *changes)
         .await?;
     if postcards >= MOST_POSTCARDS {
         return Err(Error::Conflict("too_many_postcards"));
     }
-    // Only the page that made it knows its id, and may have rewritten it before trying again.
-    let written = sqlx::query(
-        "INSERT INTO postcards (id, trip_id, town, author_id, message, addressee) VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (id) DO UPDATE SET message = $5, addressee = $6
-             WHERE postcards.trip_id = $2 AND postcards.author_id = $4",
+    sqlx::query(
+        "INSERT INTO postcards (id, trip_id, town, author_id, message, addressee) VALUES ($1, $2, $3, $4, $5, $6)",
     )
-    .bind(new.id)
+    .bind(postcard)
     .bind(trip)
     .bind(new.town)
     .bind(&user.id)
@@ -161,12 +159,9 @@ async fn write(
     .bind(to)
     .execute(&mut *changes)
     .await?;
-    if written.rows_affected() == 0 {
-        return Err(Error::Invalid);
-    }
-    postcards::show(&mut changes, trip, new.id, &new.photos).await?;
+    postcards::show(&mut changes, trip, postcard, &new.photos).await?;
     changes.commit().await?;
-    Ok((StatusCode::CREATED, Json(json!({ "id": new.id }))))
+    Ok(Added(postcard))
 }
 
 /// What changes about a Postcard. The rest stays as it is.

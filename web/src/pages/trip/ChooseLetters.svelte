@@ -44,7 +44,7 @@
 {#if trip.letters.photos.length || shown}<button onclick={start}>Choose the photos</button>{/if}
 
 {#if shown}
-  <Dialog title="Photos in the letters" bind:open={shown} onsubmit={() => save(chosen)}>
+  <Dialog title="Photos in the letters" bind:open={shown} onsubmit={() => save(chosen)} busy={saving.busy}>
     {#if saving.failed}<Problem retry={saving.again}>The photos weren’t saved.</Problem>{/if}
     <figure aria-label="Preview"><Greetings look={trip.look} name={trip.name} photos={chosen.map(small)} /></figure>
     {#if photos}
