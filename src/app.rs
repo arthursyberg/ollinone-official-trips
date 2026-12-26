@@ -71,6 +71,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(routes::days::routes())
         .merge(routes::deleted::routes())
         .merge(routes::events::routes())
+        .merge(routes::journal::routes())
         .merge(routes::pages::routes())
         .merge(routes::people::routes())
         .merge(routes::stops::routes())

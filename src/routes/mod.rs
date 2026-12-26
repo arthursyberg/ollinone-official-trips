@@ -7,6 +7,7 @@ pub mod days;
 pub mod deleted;
 pub mod events;
 pub mod health;
+pub mod journal;
 pub mod me;
 pub mod notices;
 pub mod pages;

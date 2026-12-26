@@ -211,7 +211,15 @@ async fn place(
     let mut changes = app.database.begin().await?;
     let days = days::lock(&mut changes, trip).await?;
     has_day(&days, day)?;
-    // An Idea is still open, so one that was skipped no longer is.
+    if day.is_none() {
+        // An Idea has no Day, so what was written about it stays on this one.
+        sqlx::query("UPDATE entries SET stop_id = NULL WHERE stop_id = $1 AND trip_id = $2")
+            .bind(stop)
+            .bind(trip)
+            .execute(&mut *changes)
+            .await?;
+    }
+    // Its entries go along to another Day. An Idea is still open, so one that was skipped no longer is.
     sqlx::query("UPDATE stops SET day_id = $3, skipped = skipped AND $3 IS NOT NULL WHERE id = $1 AND trip_id = $2")
         .bind(stop)
         .bind(trip)
@@ -223,7 +231,7 @@ async fn place(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Deletes a Stop or an Idea for good.
+/// Deletes a Stop or an Idea for good. Its entries stay on the Day.
 async fn remove(
     ToChange(trip): ToChange,
     StopId(stop): StopId,

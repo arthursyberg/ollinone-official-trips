@@ -100,6 +100,13 @@ async fn remove(ToChange(trip): ToChange, DayId(day): DayId, State(app): State<A
     if days.len() == 1 {
         return Err(Error::Conflict("last_day"));
     }
+    let entries: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM entries WHERE day_id = $1)")
+        .bind(day)
+        .fetch_one(&mut *changes)
+        .await?;
+    if entries {
+        return Err(Error::Conflict("day_has_entries"));
+    }
     order::send_to_ideas(&mut changes, trip, day).await?;
     sqlx::query("DELETE FROM days WHERE id = $1")
         .bind(day)
