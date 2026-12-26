@@ -1,14 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, lose, test, type Person } from "./harness/index.ts";
 import { photo } from "./harness/journal.ts";
+import { share, travels } from "./harness/people.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 const phone = { hasTouch: true, isMobile: true, viewport: screens["small phone"] };
 const pdf = Buffer.from("%PDF-1.7 a boarding pass");
 const png = photo("no-location.png");
 
-const button = (within: Page | Locator, name: string | RegExp) =>
-  within.getByRole("button", { name, exact: typeof name === "string" });
 const day = (page: Page, number: number) => page.getByRole("region", { name: `Day ${number}`, exact: true });
 const card = (page: Page, name: string) => page.getByRole("article", { name, exact: true });
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -22,14 +22,6 @@ async function make(nora: Person, theo?: Person, trip: object = {}) {
   if (theo) await share(nora, address, theo, "viewer");
   for (const person of theo ? [nora, theo] : [nora]) await travels(nora, address, person);
   return address;
-}
-async function share(nora: Person, address: string, person: Person, role: string) {
-  const response = await nora.api.put(`/api${address}/people/${person.id}`, { data: { role } });
-  expect(response.status()).toBe(204);
-}
-async function travels(nora: Person, address: string, person: Person, traveling = true) {
-  const response = await nora.api.put(`/api${address}/travelers/${person.id}`, { data: { traveling } });
-  expect(response.status()).toBe(204);
 }
 async function book({ api }: Person, address: string, booking: object): Promise<string> {
   const response = await api.post(`/api${address}/bookings`, { data: booking });

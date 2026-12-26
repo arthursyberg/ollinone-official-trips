@@ -1,5 +1,7 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { ACCESS_TOKEN_LASTS, expect, test, type Person } from "./harness/index.ts";
+import { share } from "./harness/people.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 const RUNS_OUT = ACCESS_TOKEN_LASTS / 60_000;
@@ -8,7 +10,6 @@ const SOON = { timeout: 2_000 };
 /** Until a page has noticed that it can reach Trips again. */
 const RECONNECTED = { timeout: 15_000 };
 
-const button = (within: Page | Locator, name: string) => within.getByRole("button", { name, exact: true });
 const dialog = (page: Page) => page.getByRole("dialog");
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 const list = (page: Page, name: string) => page.getByRole("region", { name });
@@ -17,15 +18,12 @@ const list = (page: Page, name: string) => page.getByRole("region", { name });
 async function together(nora: Person, theo: Person) {
   const { id } = await (await nora.api.post("/api/trips", { data: { name: "Maine", days: 2 } })).json();
   const at = `/api/trips/${id}`;
-  await role(nora, at, theo, "editor");
+  await share(nora, at, theo, "editor");
   const { days } = await (await nora.api.get(at)).json();
   const { id: stop } = await (
     await nora.api.post(`${at}/stops`, { data: { day: days[0].id, name: "Lighthouse", note: "Opens at 9" } })
   ).json();
   return { address: `/trips/${id}`, at, days: days.map(({ id }: { id: string }) => id) as string[], stop };
-}
-async function role(owner: Person, trip: string, user: Person, role: "editor" | "viewer") {
-  expect((await owner.api.put(`${trip}/people/${user.id}`, { data: { role } })).status()).toBe(204);
 }
 const rewrite = async ({ api }: Person, at: string, stop: string, what: Record<string, { was: string; now: string }>) =>
   expect((await api.patch(`${at}/stops/${stop}`, { data: what })).status()).toBe(204);
@@ -60,7 +58,7 @@ test("the open list of people follows what others change", async ({ signIn, open
   const page = await open(theo, address);
   await button(page, "Who’s going").click();
   await expect(dialog(page).getByRole("listitem")).toHaveCount(2);
-  await role(nora, at, june, "viewer");
+  await share(nora, at, june, "viewer");
   await expect(dialog(page)).toContainText("June", SOON);
   await nora.api.put(`${at}/travelers/${june.id}`, { data: { traveling: true } });
   const row = dialog(page).getByRole("listitem").filter({ hasText: "June" });
@@ -72,14 +70,14 @@ test("the page of someone who loses access says the Trip is gone", async ({ sign
   const { address, at } = await together(nora, theo);
   const page = await open(theo, address);
   await expect(button(page, "Add a day")).toBeVisible();
-  await role(nora, at, theo, "viewer");
+  await share(nora, at, theo, "viewer");
   await expect(button(page, "Add a day")).toBeHidden(SOON);
   await nora.api.delete(`${at}/people/${theo.id}`);
   await expect(heading(page, "This trip is gone")).toBeVisible(SOON);
   await expect(page.getByText("Lighthouse")).toHaveCount(0);
   await fitsEveryScreen(page);
 
-  await role(nora, at, theo, "viewer");
+  await share(nora, at, theo, "viewer");
   await expect(heading(page, "Lighthouse")).toBeVisible(RECONNECTED);
 });
 
@@ -200,7 +198,7 @@ test("what someone typed stays on the page when their role or the Trip is taken 
   const alert = dialog(page).getByRole("alert");
   await edit(page);
   await page.getByLabel("Note").fill("Closed on Mondays");
-  await role(nora, at, theo, "viewer");
+  await share(nora, at, theo, "viewer");
   await expect(alert).toContainText("you can only look at this trip now", SOON);
   await button(page, "Save").click();
   await expect(alert).toContainText("you can only look");
@@ -220,11 +218,11 @@ test("a start date that is typed stays too, wherever it is set", async ({ signIn
   const page = await open(theo, address);
   const alert = dialog(page).getByRole("alert");
   for (const tab of ["Plan", "Bookings"]) {
-    await role(nora, at, theo, "editor");
+    await share(nora, at, theo, "editor");
     await page.getByRole("link", { name: tab, exact: true }).click();
     await button(page, "Set the start date").click(SOON);
     await page.getByLabel("Starts on").fill("2027-05-01");
-    await role(nora, at, theo, "viewer");
+    await share(nora, at, theo, "viewer");
     await expect(alert).toContainText("you can only look at this trip now", SOON);
     await expect(page.getByLabel("Starts on")).toHaveValue("2027-05-01");
     await page.keyboard.press("Escape");

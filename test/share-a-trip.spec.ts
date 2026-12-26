@@ -1,5 +1,7 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, lose, test, type Person } from "./harness/index.ts";
+import { share } from "./harness/people.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 /** Makes a Trip and gives the address of its page. */
@@ -7,12 +9,7 @@ async function make(person: Person, trip: Record<string, unknown> = {}): Promise
   const response = await person.api.post("/api/trips", { data: { name: "Maine", ...trip } });
   return `/trips/${(await response.json()).id}`;
 }
-async function share(owner: Person, trip: string, user: Person, role: string) {
-  const response = await owner.api.put(`/api${trip}/people/${user.id}`, { data: { role } });
-  expect(response.status()).toBe(204);
-}
 
-const button = (within: Page | Locator, name: string) => within.getByRole("button", { name, exact: true });
 /** The people in the open dialog, in order. */
 const rows = (page: Page) => page.getByRole("dialog").getByRole("listitem");
 const row = (page: Page, name: string) => rows(page).filter({ has: page.getByText(name, { exact: true }) });

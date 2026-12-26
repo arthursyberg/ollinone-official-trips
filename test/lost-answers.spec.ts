@@ -1,10 +1,9 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, loseAnswer, test, type Person } from "./harness/index.ts";
 import { Maine, photo } from "./harness/journal.ts";
 import { AFTER, coast, postcards } from "./harness/postcards.ts";
 
-const button = (within: Page | Locator, name: string | RegExp) =>
-  within.getByRole("button", { name, exact: typeof name === "string" });
 const dialog = (page: Page) => page.getByRole("dialog");
 const read = async (person: Person, maine: Maine) => (await person.api.get(maine.at)).json();
 /** What a form says when nobody knows whether it was saved. */

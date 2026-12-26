@@ -3,6 +3,7 @@ import type { APIResponse } from "@playwright/test";
 import { listen } from "./harness/events.ts";
 import { expect, test, type Person } from "./harness/index.ts";
 import { photo as jpeg, upload as photo } from "./harness/journal.ts";
+import { share, travels } from "./harness/people.ts";
 
 /** The smallest file of each kind, or nearly. */
 const contents = {
@@ -34,10 +35,6 @@ async function add(person: Person, booking: string, name = "Boarding passes.pdf"
   expect(response.status(), name).toBe(201);
   return `${booking}/files/${(await response.json()).id}`;
 }
-const share = async (owner: Person, at: string, user: Person, role: string) =>
-  expect((await owner.api.put(`${at}/people/${user.id}`, { data: { role } })).status()).toBe(204);
-const travels = async (owner: Person, at: string, user: Person, traveling = true) =>
-  expect((await owner.api.put(`${at}/travelers/${user.id}`, { data: { traveling } })).status()).toBe(204);
 const read = async ({ api }: Person, at: string) => (await api.get(at)).json();
 const files = async (person: Person, at: string): Promise<{ name: string; type: string; size: number }[]> =>
   (await read(person, at)).bookings[0].private.files;

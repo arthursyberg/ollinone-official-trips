@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Person } from "./harness/index.ts";
+import { share } from "./harness/people.ts";
 
 interface People {
   people: { id: string; username: string; role: "owner" | "editor" | "viewer"; named: boolean; traveling: boolean }[];
@@ -13,9 +14,6 @@ async function make(person: Person, name = "Maine"): Promise<string> {
   return `/api/trips/${(await response.json()).id}`;
 }
 
-async function share(owner: Person, trip: string, user: Person, role: "editor" | "viewer") {
-  expect((await owner.api.put(`${trip}/people/${user.id}`, { data: { role } })).status()).toBe(204);
-}
 async function unshare(owner: Person, trip: string, user: Person) {
   expect((await owner.api.delete(`${trip}/people/${user.id}`)).status()).toBe(204);
 }

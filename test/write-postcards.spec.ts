@@ -1,4 +1,5 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, lose, loseAnswer, test } from "./harness/index.ts";
 import { Maine, photo } from "./harness/journal.ts";
 import { fontsOf, pictureOf, standInPhotos } from "./harness/pictures.ts";
@@ -9,8 +10,6 @@ import { fitsEveryScreen, screens, settled, tabTo } from "./harness/screens.ts";
 const phone = { hasTouch: true, isMobile: true, viewport: screens["small phone"] };
 const FOURTH_DAY = "2026-09-15T16:00:00Z";
 
-const button = (within: Page | Locator, name: string | RegExp) =>
-  within.getByRole("button", { name, exact: typeof name === "string" });
 const card = (page: Page, town: string, from = "") =>
   button(page, `Postcard from ${town}${from ? `, from ${from}` : ""}`);
 const viewer = (page: Page) => page.getByRole("dialog", { name: /^Postcard from/ });

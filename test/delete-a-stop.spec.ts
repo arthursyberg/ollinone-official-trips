@@ -1,11 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, lose, test, type Person } from "./harness/index.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 /** What "without a reload" means at the most. */
 const SOON = { timeout: 2_000 };
 
-const button = (within: Page | Locator, name: string) => within.getByRole("button", { name, exact: true });
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 /** A Day of the plan, or `Ideas`. */

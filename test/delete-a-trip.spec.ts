@@ -1,5 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, lose, test, type Person } from "./harness/index.ts";
+import { share } from "./harness/people.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 /** What "without a reload" means at the most. */
@@ -15,7 +17,6 @@ async function make(person: Person, name = "Maine"): Promise<string> {
 async function remove(person: Person, trip: string) {
   expect((await person.api.delete(`/api${trip}`)).status()).toBe(204);
 }
-const button = (within: Page | Locator, name: string) => within.getByRole("button", { name, exact: true });
 const more = (page: Page) => button(page, "More for this trip");
 /** Whether the menu is open or not. */
 const deletes = (page: Page) => page.getByRole("button", { name: "Delete this trip", includeHidden: true });
@@ -64,10 +65,6 @@ test("a Trip can be deleted and brought back with the keyboard alone", async ({ 
   await press(button(page, "Bring back Maine"));
   await expect(heading(page, "Day 1")).toBeVisible();
 });
-
-async function share(owner: Person, trip: string, user: Person, role: "editor" | "viewer") {
-  expect((await owner.api.put(`/api${trip}/people/${user.id}`, { data: { role } })).status()).toBe(204);
-}
 
 test("only the Owner is offered to delete a Trip, and can do it while others have it open", async ({
   signIn,

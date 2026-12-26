@@ -1,4 +1,5 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, test, type Person } from "./harness/index.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
@@ -13,8 +14,6 @@ async function make(person: Person, ...ideas: Record<string, unknown>[]) {
     expect((await person.api.post(`/api${address}/stops`, { data: { day: null, ...idea } })).status()).toBe(201);
   return address;
 }
-const button = (within: Page | Locator, name: string | RegExp) =>
-  within.getByRole("button", { name, exact: typeof name === "string" });
 const row = (page: Page, stop: string) =>
   page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: stop, exact: true }) });
 

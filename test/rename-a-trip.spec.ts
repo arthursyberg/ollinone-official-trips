@@ -1,5 +1,7 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, lose, test, type Person } from "./harness/index.ts";
+import { share } from "./harness/people.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 /** What "without a reload" means at the most. */
@@ -10,13 +12,9 @@ async function make(person: Person, name: string): Promise<string> {
   const response = await person.api.post("/api/trips", { data: { name } });
   return `/trips/${(await response.json()).id}`;
 }
-async function share(owner: Person, trip: string, user: Person, role: "editor" | "viewer") {
-  expect((await owner.api.put(`/api${trip}/people/${user.id}`, { data: { role } })).status()).toBe(204);
-}
 async function rename(person: Person, trip: string, was: string, now: string) {
   expect((await person.api.patch(`/api${trip}`, { data: { name: { was, now } } })).status()).toBe(204);
 }
-const button = (within: Page | Locator, name: string) => within.getByRole("button", { name, exact: true });
 const more = (page: Page) => button(page, "More for this trip");
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Rename this trip" });
 const field = (page: Page) => page.getByRole("textbox", { name: "Name" });

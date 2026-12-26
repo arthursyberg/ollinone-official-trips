@@ -1,12 +1,11 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, lose, loseAnswer, test } from "./harness/index.ts";
 import { expectNoMetadata, Maine, partsOf, photo } from "./harness/journal.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 const phone = { hasTouch: true, isMobile: true, viewport: screens["small phone"] };
 
-const button = (within: Page | Locator, name: string | RegExp) =>
-  within.getByRole("button", { name, exact: typeof name === "string" });
 const day = (page: Page, number: number) => page.getByRole("region", { name: `Day ${number}`, exact: true });
 const dialog = (page: Page) => page.getByRole("dialog");
 const panel = (page: Page) => page.getByRole("region", { name: /^Adding|^Not added/ });

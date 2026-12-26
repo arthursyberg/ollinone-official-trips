@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, test, type Person } from "./harness/index.ts";
 import { Maine, photo } from "./harness/journal.ts";
 import { towns } from "./harness/route.ts";
@@ -6,8 +7,6 @@ import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 const phone = { hasTouch: true, isMobile: true, viewport: screens["small phone"] };
 
-const button = (within: Page | Locator, name: string | RegExp) =>
-  within.getByRole("button", { name, exact: typeof name === "string" });
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Maine" }).getByRole("link");
 const day = (page: Page, number: number) => page.getByRole("region", { name: `Day ${number}`, exact: true });

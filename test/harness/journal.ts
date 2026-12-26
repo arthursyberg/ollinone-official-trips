@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type APIResponse } from "@playwright/test";
 import type { Person } from "./index.ts";
+import { share } from "./people.ts";
 
 export interface Entry {
   id: string;
@@ -51,7 +52,7 @@ export class Maine {
   }
 
   async share(person: Person, role: "editor" | "viewer") {
-    expect((await this.#owner.api.put(`${this.at}/people/${person.id}`, { data: { role } })).status()).toBe(204);
+    await share(this.#owner, this.at, person, role);
   }
 
   async unshare(person: Person) {

@@ -1,4 +1,5 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, test, type Person } from "./harness/index.ts";
 import { Maine, photo } from "./harness/journal.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
@@ -8,8 +9,6 @@ const camden = 4959908; // 4 hours behind UTC in September.
 const stonington = "45 Main St, Stonington, ME 04681";
 const landing = "Public Landing, Camden, ME 04843";
 
-const button = (within: Page | Locator, name: string | RegExp) =>
-  within.getByRole("button", { name, exact: typeof name === "string" });
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const tab = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Maine" }).getByRole("link", { name, exact: true });

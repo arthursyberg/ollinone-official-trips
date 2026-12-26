@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, lose, test, type Person } from "./harness/index.ts";
 import { Maine } from "./harness/journal.ts";
 import { contentsOf } from "./harness/pdf.ts";
+import { travels } from "./harness/people.ts";
+import { towns } from "./harness/route.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
-const button = (within: Page | Locator, name: string) => within.getByRole("button", { name, exact: true });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Itinerary PDF" });
 const numbers = (page: Page) => dialog(page).getByLabel("Include confirmation numbers");
 
@@ -60,6 +62,46 @@ test("the whole Trip is saved with the keyboard alone", async ({ signIn, open })
   expect(lines).toContain("Any time Lighthouse");
   expect(lines).toContain("Confirmation number: K7Q2MX");
   await expect(button(page, "Itinerary PDF")).toBeFocused();
+});
+
+test("it says of every kind of Booking what the plan says", async ({ signIn, open }) => {
+  const nora = await signIn("Nora");
+  const maine = await Maine.start(nora);
+  await travels(nora, maine.at, nora);
+  for (const [kind, more] of Object.entries({
+    flight: { town: towns.chicago, endTown: towns.portland, endsOn: "2026-09-12" },
+    train: { town: towns.portland, endTown: towns.camden, endsOn: "2026-09-13" },
+    // Without a Town, so that the only small words are about the Booking itself.
+    stay: { endsOn: "2026-09-15" },
+    car: { endsOn: "2026-09-14" },
+    restaurant: {},
+    ticket: {},
+  })) {
+    const data = {
+      kind,
+      name: `Some ${kind}`,
+      startsOn: "2026-09-12",
+      startTime: "08:00",
+      travelers: [nora.id],
+      ...more,
+    };
+    expect((await nora.api.post(`${maine.at}/bookings`, { data })).status(), kind).toBe(201);
+  }
+  const page = await open(nora, `${maine.page}/plan`);
+  const rows = page.locator(".booking");
+  // Two of each with an end, two nights, and two without an end.
+  await expect(rows).toHaveCount(4 * 2 + 2 + 2);
+  const plan = await rows.evaluateAll((rows) =>
+    rows.map((row) => ({
+      title: `${row.querySelector(".time")!.textContent!.trim()} ${row.querySelector("h3")!.textContent!.trim()}`,
+      details: row.querySelector(".quiet")?.textContent!.trim(),
+    })),
+  );
+  await button(page, "Itinerary PDF").click();
+  const lines = await saved(page, () => button(page, "Save the PDF").click());
+  expect(lines.filter((line) => line.includes("Some "))).toEqual(plan.map(({ title }) => title));
+  const details = plan.flatMap(({ details }) => details ?? []);
+  expect(lines.filter((line) => details.includes(line))).toEqual(details);
 });
 
 test("a Viewer saves it too, and isn't asked about numbers they can't see", async ({ signIn, open }) => {

@@ -1,6 +1,7 @@
 import type { APIRequestContext } from "@playwright/test";
 import { listen as hear, type Listening } from "./harness/events.ts";
 import { ACCESS_TOKEN_LASTS, expect, test as base, type Person } from "./harness/index.ts";
+import { share } from "./harness/people.ts";
 
 const RUNS_OUT = ACCESS_TOKEN_LASTS / 60_000;
 /** What "without a reload" means at the most. */
@@ -22,9 +23,6 @@ const test = base.extend<{ listen: (person: Person, trip: string) => Promise<Lis
 async function make({ api }: Person): Promise<string> {
   const response = await api.post("/api/trips", { data: { name: "Maine", days: 2 } });
   return `/api/trips/${(await response.json()).id}`;
-}
-async function share(owner: Person, trip: string, user: Person, role = "viewer") {
-  expect((await owner.api.put(`${trip}/people/${user.id}`, { data: { role } })).status()).toBe(204);
 }
 const addStop = (api: APIRequestContext, trip: string, name = "Lighthouse") =>
   api.post(`${trip}/stops`, { data: { day: null, name } });

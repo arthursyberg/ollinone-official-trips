@@ -1,14 +1,9 @@
 import { expect, test, type Person } from "./harness/index.ts";
 import { expectNoMetadata, Maine, photo } from "./harness/journal.ts";
+import { share, travels } from "./harness/people.ts";
 
-async function share(owner: Person, trip: string, user: Person, role: "editor" | "viewer") {
-  expect((await owner.api.put(`${trip}/people/${user.id}`, { data: { role } })).status()).toBe(204);
-}
 async function shareWithEveryone(owner: Person, trip: string) {
   expect((await owner.api.put(`${trip}/everyone`, { data: { everyone: true } })).status()).toBe(204);
-}
-async function travels(owner: Person, trip: string, user: Person) {
-  expect((await owner.api.put(`${trip}/travelers/${user.id}`, { data: { traveling: true } })).status()).toBe(204);
 }
 
 /** A User's Trips with their role in each, such as `Maine: owner`. */

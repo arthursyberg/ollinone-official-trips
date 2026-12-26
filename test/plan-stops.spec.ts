@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, lose, test, type Person } from "./harness/index.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
@@ -23,8 +24,6 @@ async function make(person: Person, days: string[][], ideas: string[] = [], trip
   return address;
 }
 
-const button = (within: Page | Locator, name: string | RegExp) =>
-  within.getByRole("button", { name, exact: typeof name === "string" });
 /** A Day of the plan, or `Ideas`. */
 const list = (page: Page, name: string) => page.getByRole("region", { name });
 const rows = (page: Page, name: string) => list(page, name).getByRole("listitem");

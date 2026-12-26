@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { button } from "./harness/find.ts";
 import { expect, lose, test, type Person } from "./harness/index.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
@@ -8,7 +9,6 @@ async function make(person: Person, trip: Record<string, unknown> = {}): Promise
   return `/trips/${(await response.json()).id}`;
 }
 
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const dayList = (page: Page) => page.getByRole("navigation", { name: "Days" }).getByRole("listitem");
 /** The Trips under one heading of the front page, with what is said about each. */
 const group = (page: Page, name: string) => page.getByRole("region", { name }).getByRole("listitem");
