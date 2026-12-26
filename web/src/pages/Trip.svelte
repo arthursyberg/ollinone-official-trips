@@ -1,7 +1,9 @@
 <!-- One Trip: its name, its buttons, and the tab that is open. -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import Icon from "../parts/Icon.svelte";
   import Loading from "../parts/Loading.svelte";
+  import Menu from "../parts/Menu.svelte";
   import Page from "../parts/Page.svelte";
   import Problem from "../parts/Problem.svelte";
   import type { Params } from "../router.svelte.ts";
@@ -89,11 +91,16 @@
   {#snippet actions()}
     {#if mayChange(trip)}
       <button onclick={() => (showingPeople = true)}>{trip.role === "owner" ? "Share" : "Who’s going"}</button>
-      <button onclick={() => (renaming = true)}>Rename</button>
-      <button onclick={() => (choosingLook = true)}>Change the look</button>
     {/if}
     <button onclick={() => (printing = true)}>Itinerary PDF</button>
-    {#if trip.role === "owner"}<button onclick={() => (deleting = true)}>Delete</button>{/if}
+    {#if mayChange(trip)}
+      <button onclick={() => (choosingLook = true)}>Change the look</button>
+      <Menu label="More for this trip">
+        {#snippet button()}<Icon name="more" />{/snippet}
+        <button onclick={() => (renaming = true)}>Rename this trip</button>
+        {#if trip.role === "owner"}<button onclick={() => (deleting = true)}>Delete this trip</button>{/if}
+      </Menu>
+    {/if}
   {/snippet}
   <Page
     title={trip.name}

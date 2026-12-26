@@ -6,6 +6,9 @@ const small = "No One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve
 export const count = (number: number, one: string, more = `${one}s`) =>
   `${small[number] ?? number} ${number === 1 ? one : more}`;
 
+/** How many there are, inside a sentence: `1 town` or `4 towns`. */
+export const plural = (number: number, one: string) => `${number} ${one}${number === 1 ? "" : "s"}`;
+
 /** Such as `Day 3`, `Days 1 and 2`, `Days 1 to 3 and 6`. */
 export function daysInWords(days: number[]): string {
   const runs: [number, number][] = [];

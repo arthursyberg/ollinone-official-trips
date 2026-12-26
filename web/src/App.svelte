@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fonts } from "./lettering.svelte.ts";
   import { load, me } from "./me.svelte.ts";
   import About from "./pages/About.svelte";
   import Home from "./pages/Home.svelte";
@@ -29,7 +30,9 @@
   if (at.path !== "/signed-out") load();
 </script>
 
-{#if signedOut}
+{#if !fonts.ready}
+  <!-- Nothing yet: the fonts nearly always come before the first answer. -->
+{:else if signedOut}
   <SignedOut />
 {:else if me.username}
   {#if found}

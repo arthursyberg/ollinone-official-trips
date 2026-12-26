@@ -46,7 +46,7 @@
   {:else if !trips}
     <Loading />
   {:else if !trips.length}
-    <Empty title="Nothing here">
+    <Empty title="No deleted trips">
       <p>A trip you delete stays here for 30 days, in case you want it back.</p>
     </Empty>
   {:else}

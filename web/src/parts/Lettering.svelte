@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import { SvelteSet } from "svelte/reactivity";
-  import { BLOCK, EDGE, fonts, layOut, widthOf } from "../lettering.svelte.ts";
+  import { BLOCK, EDGE, layOut, widthOf } from "../lettering.svelte.ts";
 
   interface Props {
     name: string;
@@ -30,9 +30,7 @@
   let width = $state(0);
   let size = $state(0);
 
-  const layout = $derived(
-    fonts.ready && width && size && name.trim() ? layOut(name, size, width, room * size, centered) : undefined,
-  );
+  const layout = $derived(width && size && name.trim() ? layOut(name, size, width, room * size, centered) : undefined);
   const letters = $derived(
     layout?.lines.flatMap(({ y, letters }) => letters.map((letter) => ({ ...letter, y }))) ?? [],
   );

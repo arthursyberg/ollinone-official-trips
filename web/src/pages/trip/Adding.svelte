@@ -6,13 +6,14 @@
   import Problem from "../../parts/Problem.svelte";
   import { stopsOn, type Trip } from "../../trip.svelte.ts";
   import { typed } from "../../typed.svelte.ts";
+  import { plural } from "../../words.ts";
   import ChangeWhere from "./ChangeWhere.svelte";
 
   let { trip, adding }: { trip: Trip; adding: AddingPhotos } = $props();
 
   const all = $derived(adding.photos.filter(({ state }) => state !== "unreadable"));
   const added = $derived(all.filter(({ state }) => state === "added").length);
-  const many = (count: number, what = "photo") => `${count} ${what}${count === 1 ? "" : "s"}`;
+  const many = (photos: number) => plural(photos, "photo");
   const full = $derived(adding.failed.some(({ why }) => why === "too_many_entries"));
 
   /** What is being sent elsewhere than suggested. */

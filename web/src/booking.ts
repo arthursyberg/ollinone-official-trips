@@ -1,5 +1,6 @@
 import { daysBetween } from "./dates.svelte.ts";
 import type { Booking, Kind, Moment, Trip } from "./trip.svelte.ts";
+import { inWords, plural } from "./words.ts";
 
 /** What each kind of Booking is called. */
 export const kinds: Record<Kind, string> = {
@@ -26,8 +27,7 @@ export const goesElsewhere = (kind: Kind) => kind === "flight" || kind === "trai
 
 /** Such as `1 night`. */
 export const nights = (booking: Booking): string => {
-  const count = booking.endsOn ? daysBetween(booking.startsOn, booking.endsOn) : 0;
-  return count === 1 ? "1 night" : `${count} nights`;
+  return plural(booking.endsOn ? daysBetween(booking.startsOn, booking.endsOn) : 0, "night");
 };
 
 /** Such as `Chicago time`, for what doesn't start and end by the same clock. */
@@ -39,7 +39,7 @@ export function whoFor(trip: Trip, booking: Booking): string | undefined {
   const names = (trip.travelers ?? [])
     .filter(({ id }) => booking.private?.travelers.includes(id))
     .map(({ username }) => username);
-  return names.length ? `for ${new Intl.ListFormat("en-GB").format(names)}` : undefined;
+  return names.length ? `for ${inWords(names)}` : undefined;
 }
 
 /** What there is to say about a moment on a Day with this date, such as `Room in Bristol, check in`, and `2 nights`. */

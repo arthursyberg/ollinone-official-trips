@@ -35,3 +35,10 @@
   --hand: "Nanum Pen Script", "Playpen Sans", cursive;
   --any-hand: "Playpen Sans", cursive;
 }
+
+/* They took too long, and would move everything if they came now. */
+:root[data-fonts="late"] {
+  --text: system-ui, sans-serif;
+  --lettering: "Arial Black", system-ui, sans-serif;
+  --script: cursive;
+}

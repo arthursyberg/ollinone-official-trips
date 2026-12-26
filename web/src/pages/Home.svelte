@@ -12,6 +12,7 @@
   import Problem from "../parts/Problem.svelte";
   import { at, type Phase } from "../today.ts";
   import type { ListedTrip } from "../trip.svelte.ts";
+  import { plural } from "../words.ts";
   import NewTrip from "./NewTrip.svelte";
 
   let trips = $state<ListedTrip[]>();
@@ -24,7 +25,6 @@
     untrack(() => loading.make(async () => (trips = await api<ListedTrip[]>("GET", "/api/trips"))));
   });
 
-  const days = ({ days }: ListedTrip) => (days === 1 ? "1 day" : `${days} days`);
   const groups: { phase: Phase; title: string; about(trip: ListedTrip): string }[] = [
     {
       phase: "now",
@@ -37,9 +37,10 @@
     {
       phase: "before",
       title: "Coming up",
-      about: (trip) => `${trip.startsOn ? `Starts ${dayAndMonth(trip.startsOn)}` : "No dates yet"}, ${days(trip)}`,
+      about: (trip) =>
+        `${trip.startsOn ? `Starts ${dayAndMonth(trip.startsOn)}` : "No dates yet"}, ${plural(trip.days, "day")}`,
     },
-    { phase: "after", title: "Finished", about: (trip) => `${month(trip.startsOn!)}, ${days(trip)}` },
+    { phase: "after", title: "Finished", about: (trip) => `${month(trip.startsOn!)}, ${plural(trip.days, "day")}` },
   ];
 
   /** The groups that have a Trip, each with the nearest to today first, and those without dates last. */

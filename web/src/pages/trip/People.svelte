@@ -15,6 +15,7 @@
   import Problem from "../../parts/Problem.svelte";
   import { latest } from "../../latest.ts";
   import type { Role } from "../../trip.svelte.ts";
+  import { inWords } from "../../words.ts";
   import type { TabProps } from "./tabs.ts";
 
   let { trip, open, shown = $bindable() }: TabProps & { shown: boolean } = $props();
@@ -111,10 +112,7 @@
 
   /** Such as "you, Theo and June". */
   const keepers = $derived(
-    new Intl.ListFormat("en-GB").format([
-      "you",
-      ...(found?.people ?? []).filter(({ named }) => named).map(({ username }) => username),
-    ]),
+    inWords(["you", ...(found?.people ?? []).filter(({ named }) => named).map(({ username }) => username)]),
   );
 </script>
 
@@ -160,7 +158,7 @@
         </li>
       {/each}
     </ul>
-    <p class="quiet private">Whoever is going sees the confirmation numbers and files of bookings, also a viewer.</p>
+    <p class="quiet private">Whoever is going sees the confirmation numbers and files of bookings, even a viewer.</p>
 
     {#if sharing}
       <div class="adder" bind:this={adder}>

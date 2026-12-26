@@ -36,7 +36,7 @@
     required
     maxlength={80}
     autocomplete="off"
-    hint="Such as Maine, or Japan, some day"
+    hint="Such as “Maine” or “Japan, some day”"
   />
   <Field label="How many days" type="number" min={1} max={MOST_DAYS} required bind:value={days} />
   <Field label="Starts on" type="date" {...reach} bind:value={startsOn} hint="Leave it empty if you don’t know yet." />

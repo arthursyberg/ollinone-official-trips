@@ -17,6 +17,7 @@ async function rename(person: Person, trip: string, was: string, now: string) {
   expect((await person.api.patch(`/api${trip}`, { data: { name: { was, now } } })).status()).toBe(204);
 }
 const button = (within: Page | Locator, name: string) => within.getByRole("button", { name, exact: true });
+const more = (page: Page) => button(page, "More for this trip");
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Rename this trip" });
 const field = (page: Page) => page.getByRole("textbox", { name: "Name" });
 /** The name of the Trip in giant letters. */
@@ -29,7 +30,8 @@ test("an Editor renames a Trip with touch alone, and it shows everywhere at once
   const hers = await open(nora, address);
   await expect(named(hers, "Mane")).toBeVisible();
   const page = await open(theo, address, { hasTouch: true, isMobile: true, viewport: screens["small phone"] });
-  await button(page, "Rename").tap();
+  await more(page).tap();
+  await button(page, "Rename this trip").tap();
   await expect(field(page)).toHaveValue("Mane");
   await field(page).fill("Maine");
   await button(page, "Save").tap();
@@ -52,15 +54,17 @@ test("a Trip is renamed with the keyboard alone, and keeps its name if one think
     ["Spain", "Escape"],
     ["Maine", "Enter"],
   ] as const) {
-    await tabTo(page, button(page, "Rename"));
-    await page.keyboard.press("Enter");
+    for (const pressed of [more(page), button(page, "Rename this trip")]) {
+      await tabTo(page, pressed);
+      await page.keyboard.press("Enter");
+    }
     await expect(field(page)).toBeFocused();
     await expect(field(page)).toHaveValue("Mane");
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type(name);
     await page.keyboard.press(key);
     await expect(dialog(page)).toBeHidden();
-    await expect(button(page, "Rename")).toBeFocused();
+    await expect(more(page)).toBeFocused();
     await expect(named(page, key === "Escape" ? "Mane" : "Maine")).toBeVisible();
   }
 });
@@ -70,7 +74,8 @@ test("whoever renames a Trip second sees both names, and chooses", async ({ sign
   const address = await make(nora, "Mane");
   await share(nora, address, theo, "editor");
   const page = await open(theo, address);
-  await button(page, "Rename").click();
+  await more(page).click();
+  await button(page, "Rename this trip").click();
   await field(page).fill("Maine by car");
   await rename(nora, address, "Mane", "Maine");
   await expect(named(page, "Maine")).toBeAttached(SOON);
@@ -93,7 +98,8 @@ test("a name that wasn't saved stays in the form, also when the role is taken aw
   await share(nora, address, theo, "editor");
   const page = await open(theo, address);
   const alert = dialog(page).getByRole("alert");
-  await button(page, "Rename").click();
+  await more(page).click();
+  await button(page, "Rename this trip").click();
   await field(page).fill("   ");
   await button(page, "Save").click();
   await expect(alert).toContainText("It needs a name");
@@ -105,11 +111,12 @@ test("a name that wasn't saved stays in the form, also when the role is taken aw
   await button(page, "Try again").click();
   await expect(named(page, "Maine")).toBeVisible();
 
-  await button(page, "Rename").click();
+  await more(page).click();
+  await button(page, "Rename this trip").click();
   await field(page).fill("Maine by car");
   await share(nora, address, theo, "viewer");
   await expect(alert).toContainText("you can only look at this trip now", SOON);
   await expect(field(page)).toHaveValue("Maine by car");
   await page.keyboard.press("Escape");
-  await expect(button(page, "Rename")).toHaveCount(0);
+  await expect(more(page)).toHaveCount(0);
 });

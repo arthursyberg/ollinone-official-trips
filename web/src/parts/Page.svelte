@@ -13,6 +13,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { outsideTrips, type Look } from "../look.ts";
+  import { came } from "../router.svelte.ts";
   import { places as everywhere, type Link } from "../places.ts";
   import Background from "./Background.svelte";
   import Header from "./Header.svelte";
@@ -54,6 +55,12 @@
     children,
   }: Props = $props();
 
+  let main: HTMLElement;
+  // The link that led here is gone with its page. A screen reader goes on from here, and so does the keyboard.
+  $effect(() => {
+    if (came.byLink && document.activeElement === document.body) main.focus({ preventScroll: true });
+  });
+
   // On <html>, so that dialogs and the space around the page wear it too.
   $effect.pre(() => {
     const me = (dresser = {});
@@ -68,7 +75,7 @@
 <svelte:head><title>{title === "Trips" ? title : `${title} · Trips`}</title></svelte:head>
 
 <Header {places} action={name ? undefined : actions} />
-<main class={{ grand }}>
+<main id="content" tabindex="-1" aria-label={title} class={{ grand }} bind:this={main}>
   {#if name}
     <div class="banner">
       <Background background={look.background} />
@@ -85,6 +92,10 @@
 </main>
 
 <style>
+  main {
+    outline: none;
+  }
+
   .banner {
     position: relative;
     overflow: hidden;

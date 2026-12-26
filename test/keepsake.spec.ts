@@ -199,7 +199,8 @@ test("everything can still be changed, by whoever may, and a Viewer only looks",
   await dialog(page).getByRole("radio", { name: "Plum" }).check({ force: true });
   await button(dialog(page), "Use this look").click();
   await expect(viewer.locator("html")).toHaveAttribute("data-colors", "plum");
-  await button(page, "Rename").click();
+  await button(page, "More for this trip").click();
+  await button(page, "Rename this trip").click();
   await dialog(page).getByLabel("Name").fill("Lighthouses");
   await button(dialog(page), "Save").click();
   await expect(title(viewer)).toHaveAccessibleName("Greetings from Lighthouses");

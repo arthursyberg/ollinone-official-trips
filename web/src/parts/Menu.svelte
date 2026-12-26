@@ -85,6 +85,7 @@
     width: 100%;
     min-height: 2.75rem;
     padding: 0.6rem 0.8rem;
+    border: 0;
     border-radius: 0.3rem;
     background: transparent;
     color: inherit;

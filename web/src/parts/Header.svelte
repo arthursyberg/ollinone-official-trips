@@ -26,6 +26,7 @@
 </script>
 
 <header>
+  <a class="skip" href="#content">Skip to the page</a>
   <a class="name" href="/">Trips</a>
   {#if places.length > 1}
     <nav aria-label="Trips">
@@ -59,6 +60,24 @@
     padding: 0.75rem var(--edge);
     background: var(--ground);
     color: var(--on-ground);
+  }
+
+  /* For the keyboard: it shows once it has the focus. */
+  .skip {
+    position: absolute;
+    z-index: 2;
+    top: 0.5rem;
+    left: 0.5rem;
+    padding: 0.6rem 1rem;
+    border-radius: var(--round);
+    background: var(--light);
+    color: var(--deep);
+    font-weight: 600;
+  }
+
+  .skip:not(:focus) {
+    clip-path: inset(50%);
+    pointer-events: none;
   }
 
   .name {

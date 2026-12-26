@@ -10,15 +10,16 @@
   let { label, tabs, low = false }: { label: string; tabs: Link[]; low?: boolean } = $props();
 
   let nav: HTMLElement;
-  // Where they don't all fit, they scroll sideways.
+  let width = $state(0);
+  // Where they don't all fit, they scroll sideways. A phone may be turned meanwhile.
   $effect(() => {
-    void [at.path, tabs];
+    void [at.path, tabs, width];
     const current = nav.querySelector<HTMLElement>("[aria-current]");
     if (current) nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
   });
 </script>
 
-<nav aria-label={label} class={{ low }} bind:this={nav}>
+<nav aria-label={label} class={{ low }} bind:this={nav} bind:clientWidth={width}>
   {#each tabs as { href, label, icon, current }}
     <a {href} aria-current={(current ?? at.path === href) ? "page" : undefined}>
       {#if low && icon}<span class="icon"><Icon name={icon} /></span>{/if}

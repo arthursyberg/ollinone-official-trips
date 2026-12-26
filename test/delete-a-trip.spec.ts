@@ -16,6 +16,9 @@ async function remove(person: Person, trip: string) {
   expect((await person.api.delete(`/api${trip}`)).status()).toBe(204);
 }
 const button = (within: Page | Locator, name: string) => within.getByRole("button", { name, exact: true });
+const more = (page: Page) => button(page, "More for this trip");
+/** Whether the menu is open or not. */
+const deletes = (page: Page) => page.getByRole("button", { name: "Delete this trip", includeHidden: true });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 
 test("the Owner deletes a Trip and brings it back, with touch alone", async ({ signIn, open }) => {
@@ -23,12 +26,14 @@ test("the Owner deletes a Trip and brings it back, with touch alone", async ({ s
   const address = await make(nora);
   const phone = { hasTouch: true, isMobile: true, viewport: screens["small phone"] };
   const page = await open(nora, address, phone);
-  await button(page, "Delete").tap();
+  await more(page).tap();
+  await button(page, "Delete this trip").tap();
   const dialog = page.getByRole("dialog", { name: "Delete Maine?" });
   await expect(dialog).toContainText("You can bring it back for 30 days");
   await button(dialog, "Keep it").tap();
   await expect(dialog).toBeHidden();
-  await button(page, "Delete").tap();
+  await more(page).tap();
+  await button(page, "Delete this trip").tap();
   await button(dialog, "Delete it").tap();
 
   await expect(page.getByText("No trips yet", { exact: true })).toBeVisible();
@@ -48,10 +53,12 @@ test("a Trip can be deleted and brought back with the keyboard alone", async ({ 
     await tabTo(page, target);
     await page.keyboard.press("Enter");
   };
-  await press(button(page, "Delete"));
+  await press(more(page));
+  await press(button(page, "Delete this trip"));
   await page.keyboard.press("Escape");
-  await expect(button(page, "Delete")).toBeFocused();
-  await press(button(page, "Delete"));
+  await expect(more(page)).toBeFocused();
+  await press(more(page));
+  await press(button(page, "Delete this trip"));
   await press(button(page, "Delete it"));
   await press(page.getByRole("link", { name: "Recently deleted" }));
   await press(button(page, "Bring back Maine"));
@@ -74,9 +81,10 @@ test("only the Owner is offered to delete a Trip, and can do it while others hav
   await expect(heading(looking, "Day 1")).toBeVisible();
   await button(writing, "Add an idea").click();
   await writing.getByLabel("Name").fill("Stargazing");
-  for (const page of [writing, looking]) await expect(button(page, "Delete")).toHaveCount(0);
+  for (const page of [writing, looking]) await expect(deletes(page)).toHaveCount(0);
 
-  await button(hers, "Delete").click();
+  await more(hers).click();
+  await button(hers, "Delete this trip").click();
   await button(hers, "Delete it").click();
   await expect(heading(looking, "This trip is gone")).toBeVisible(SOON);
   await expect(heading(looking, "Day 1")).toHaveCount(0);
@@ -92,7 +100,7 @@ test("only the Owner is offered to delete a Trip, and can do it while others hav
   await expect(looking.getByRole("region", { name: "Ideas" })).toContainText("Stargazing", SOON);
 
   await looking.goto("/recently-deleted");
-  await expect(looking.getByText("Nothing here", { exact: true })).toBeVisible();
+  await expect(looking.getByText("No deleted trips", { exact: true })).toBeVisible();
 });
 
 test("a Trip that User Deletion passes on becomes its new Owner’s on the pages that have it open", async ({
@@ -109,13 +117,13 @@ test("a Trip that User Deletion passes on becomes its new Owner’s on the pages
   await expect(heading(theirs, "Day 1")).toBeVisible();
 
   expect(await hub.sendNotice({ subject: nora.id })).toBe(204);
-  await expect(button(his, "Delete")).toBeVisible(SOON);
+  await expect(deletes(his)).toBeAttached(SOON);
   await button(his, "Share").click();
   await expect(his.getByRole("dialog").getByRole("listitem")).toHaveCount(2);
   await expect(his.getByRole("dialog")).not.toContainText("Nora");
   // To June it is the same Trip as before.
   await expect(heading(theirs, "Day 1")).toBeVisible();
-  await expect(button(theirs, "Delete")).toHaveCount(0);
+  await expect(deletes(theirs)).toHaveCount(0);
 });
 
 test("deleting and bringing back say so when they didn’t work, and can be tried again", async ({
@@ -125,7 +133,8 @@ test("deleting and bringing back say so when they didn’t work, and can be trie
 }) => {
   const nora = await signIn("Nora");
   const page = await open(nora, await make(nora));
-  await button(page, "Delete").click();
+  await more(page).click();
+  await button(page, "Delete this trip").click();
   await lose(page, "DELETE");
   await button(page, "Delete it").click();
   await expect(page.getByRole("alert")).toContainText("The trip wasn’t deleted.");
@@ -143,7 +152,7 @@ test("deleting and bringing back say so when they didn’t work, and can be trie
   await clock.pass(30 * 24 * 60);
   await button(page, "Try again").click();
   await expect(page.getByRole("alert")).toContainText("can’t be brought back any more");
-  await expect(page.getByText("Nothing here", { exact: true })).toBeVisible();
+  await expect(page.getByText("No deleted trips", { exact: true })).toBeVisible();
 });
 
 test("deleting and Recently deleted fit every screen", async ({ signIn, open }) => {
@@ -155,6 +164,7 @@ test("deleting and Recently deleted fit every screen", async ({ signIn, open }) 
   await fitsEveryScreen(page);
   await page.goto(await make(nora, long));
   await fitsEveryScreen(page);
-  await button(page, "Delete").click();
+  await more(page).click();
+  await button(page, "Delete this trip").click();
   await fitsEveryScreen(page);
 });

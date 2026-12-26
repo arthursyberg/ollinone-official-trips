@@ -47,6 +47,13 @@
     transform: rotate(-1deg);
   }
 
+  /* On a phone held sideways, the front would be out of sight in the middle of a long back. */
+  @media (max-height: 30rem) {
+    .postcard {
+      align-items: start;
+    }
+  }
+
   /* The side that is away is there for nobody, not for screen readers either. */
   .turned .front {
     visibility: hidden;

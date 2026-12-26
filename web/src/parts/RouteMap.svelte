@@ -15,6 +15,7 @@
   import type { Route } from "../trip.svelte.ts";
   import Icon from "./Icon.svelte";
   import Problem from "./Problem.svelte";
+  import { inWords } from "../words.ts";
 
   interface Props {
     route: Route;
@@ -310,10 +311,9 @@
     keys[event.key]!();
   }
 
-  const listed = new Intl.ListFormat("en-GB");
   const spoken = ({ towns, name }: Marker) =>
     towns.length > 1
-      ? `Zoom in on ${listed.format(towns.map((i) => route.towns[i]!.town.name))}`
+      ? `Zoom in on ${inWords(towns.map((i) => route.towns[i]!.town.name))}`
       : `${towns[0]! + 1} ${name}`;
   const number = ({ towns }: Marker) => {
     const [first, last] = [towns[0]! + 1, towns.at(-1)! + 1];

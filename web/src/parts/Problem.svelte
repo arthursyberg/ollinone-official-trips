@@ -11,6 +11,11 @@
 </div>
 
 <style>
+  /* A long name in it breaks. */
+  span {
+    min-width: 0;
+  }
+
   div {
     min-height: 3.75rem;
     margin-bottom: 1rem;

@@ -6,6 +6,8 @@ const HEAVY = '"Arial Black", system-ui, sans-serif';
 
 /** Letters smaller than this, in pixels, are hard to read, so a word breaks before it shrinks further. */
 const READABLE = 20;
+/** On a card as small as a stamp they may be this part of its width, so that Portland isn’t two words. */
+const READABLE_SHARE = 0.11;
 
 /** Letters no accent can be taken off. Bowlby One has Æ, Ø, Þ, Ð, Œ and Ł. */
 const PLAIN: Record<string, string> = { Đ: "D", Ħ: "H", Ŧ: "T", ẞ: "SS", ʻ: "’", ʼ: "’", "‐": "-", "‑": "-" };
@@ -54,12 +56,27 @@ export interface Layout {
   height: number;
 }
 
-/** Whether the fonts are here, so that letters can be measured. */
-export const fonts = $state({ ready: false });
-// The letter Ł is in a file of its own.
-Promise.allSettled([document.fonts.load(`1em ${FONT}`, "AŁ"), document.fonts.load("1em Yellowtail")]).then(
-  () => (fonts.ready = true),
-);
+/** How long a page waits for its fonts, in milliseconds. */
+const PATIENCE = 3000;
+
+/**
+ * Whether the fonts are here. App.svelte shows no page before, or everything on
+ * it would move under someone's finger once they come. If they take too long,
+ * pages are written in what the browser has, for as long as Trips is open.
+ */
+export const fonts = $state({ ready: false, lettered: true });
+const asked = Promise.allSettled([
+  // The letter Ł is in a file of its own.
+  document.fonts.load(`1em ${FONT}`, "AŁ"),
+  document.fonts.load("1em Yellowtail"),
+  document.fonts.load("1em 'Figtree Variable'"),
+]);
+const late = new Promise<"late">((resolve) => setTimeout(resolve, PATIENCE, "late"));
+Promise.race([asked, late]).then((came) => {
+  // fonts.css then takes the browser's own for everything.
+  if (came === "late") document.documentElement.dataset.fonts = "late";
+  Object.assign(fonts, { ready: true, lettered: came !== "late" });
+});
 
 /** Capitals without accents, as the lettering spells a name. */
 function spell(name: string): string {
@@ -118,7 +135,7 @@ interface Word {
  */
 export function layOut(name: string, size: number, width: number, height: number, centered: boolean): Layout {
   const spelled = spell(name);
-  const face = CAN_DRAW.test(spelled) ? LETTERED : BROWSERS;
+  const face = fonts.lettered && CAN_DRAW.test(spelled) ? LETTERED : BROWSERS;
   const words: Word[] = spelled
     .split(/\s+/)
     .flatMap((word) => word.split(/(?<=[^-]-)(?=[^-])/).map((text, i) => ({ text, space: i === 0 })));
@@ -175,7 +192,7 @@ export function layOut(name: string, size: number, width: number, height: number
 
   const whole = (size: number) => wrap(words, room(size));
   const inParts = (size: number) => wrap(broken(words, room(size)), room(size));
-  const readable = Math.min(READABLE, size);
+  const readable = Math.min(READABLE, size, READABLE_SHARE * width);
   let linesAt = whole;
   let fitting = largest(readable, size, whole);
   if (!fitting) {

@@ -3,7 +3,11 @@ import type { Component } from "svelte";
 /** Where the browser is. Reading it in a component follows it. */
 export const at = $state({ path: location.pathname, query: location.search });
 
+/** Whether the page came by a link in Trips, and not with a new document that the browser tells of itself. */
+export const came = { byLink: false };
+
 function follow() {
+  came.byLink ||= at.path !== location.pathname;
   at.path = location.pathname;
   at.query = location.search;
 }

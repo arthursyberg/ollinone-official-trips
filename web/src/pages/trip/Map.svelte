@@ -8,7 +8,7 @@
   import RouteMap from "../../parts/RouteMap.svelte";
   import { whereIs } from "../../town.ts";
   import { isMoment, type Item } from "../../trip.svelte.ts";
-  import { count, daysInWords } from "../../words.ts";
+  import { count, daysInWords, plural } from "../../words.ts";
   import type { TabProps } from "./tabs.ts";
 
   let { trip }: TabProps = $props();
@@ -56,10 +56,6 @@
     toggle(town);
     await tick();
     if (open !== undefined) list?.children[town]?.scrollIntoView({ block: "nearest" });
-  }
-
-  function plural(number: number, one: string) {
-    return `${number} ${one}${number === 1 ? "" : "s"}`;
   }
 
   function nameOf(item: Item, date: string | null) {

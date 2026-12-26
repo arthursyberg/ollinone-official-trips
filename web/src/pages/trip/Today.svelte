@@ -8,6 +8,7 @@
   import { at } from "../../today.ts";
   import { isMoment, mayChange, stopsOn, type Day } from "../../trip.svelte.ts";
   import { typed } from "../../typed.svelte.ts";
+  import { plural } from "../../words.ts";
   import AddPhotos from "./AddPhotos.svelte";
   import EntryForm from "./EntryForm.svelte";
   import type { TabProps } from "./tabs.ts";
@@ -20,7 +21,7 @@
   const day = $derived(trip.days.find(({ number }) => number === now.day));
   const tomorrow = $derived(day && trip.days[day.number]);
 
-  const count = (number: number, what: string) => (number ? [`${number} ${what}${number === 1 ? "" : "s"}`] : []);
+  const count = (number: number, what: string) => (number ? [plural(number, what)] : []);
 
   /** Such as `3 stops and 1 booking in Camden, from 07:30`, which is enough to set the alarm. */
   function glimpse(day: Day): string {
