@@ -6,7 +6,8 @@ license = "MIT"
 publish = false
 
 [features]
-# A clock that tests can set, at POST /test/clock. Never on in a released image.
+# A clock that tests can set, at POST /test/clock, and stand-in uploads at
+# /test/files. Never on in a released image.
 test-clock = []
 
 [dependencies]

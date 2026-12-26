@@ -28,11 +28,14 @@ test("signs a User in, and stops in time when asked to", async ({ signIn, trips 
   expect(Date.now() - asked).toBeLessThan(9_000);
 });
 
-test("nobody can set its clock", async ({ signIn, stranger, hub }) => {
+test("nobody can set its clock or look into its file storage", async ({ signIn, stranger, hub }) => {
   const ana = await signIn("ana");
   const tomorrow = { now: new Date(Date.now() + 24 * 3600_000) };
   expect((await stranger.post("/test/clock", { data: tomorrow })).status()).toBe(401);
   expect((await ana.api.post("/test/clock", { data: tomorrow })).status()).toBe(404);
+
+  expect((await stranger.get("/test/files")).status()).toBe(401);
+  expect((await ana.api.get("/test/files")).status()).toBe(404);
 
   // A day later the session would have to be renewed.
   expect((await ana.api.get("/api/me")).status()).toBe(200);

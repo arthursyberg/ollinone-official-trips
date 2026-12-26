@@ -42,6 +42,8 @@ interface Fixtures {
   open: (person: Person | null, path?: string, options?: BrowserContextOptions) => Promise<Page>;
   /** Every address outside Trips that a page asked for or tried to. The test fails if any is left here. */
   outside: string[];
+  /** File storage, until an upload of its own can fill it: `add` keeps a file for the Trip at this address. */
+  files: { add(trip: string): Promise<void>; count(): Promise<number> };
   /** For `clock`: the browsers `open` opened. */
   browsers: BrowserContext[];
 }
@@ -63,6 +65,18 @@ export const test = base.extend<Fixtures>({
   },
 
   browsers: async ({}, use) => use([]),
+
+  files: async ({ trips }, use) => {
+    const ask = async (path: string, method: string) => {
+      const response = await fetch(`${trips.url}/test/files${path}`, { method });
+      if (!response.ok) throw new Error(`file storage: ${response.status}`);
+      return response.text();
+    };
+    await use({
+      add: async (trip) => void (await ask(`/${trip.split("/").at(-1)}`, "POST")),
+      count: async () => Number(await ask("", "GET")),
+    });
+  },
 
   clock: [
     async ({ hub, trips, browsers }, use) => {

@@ -5,7 +5,9 @@ mod app;
 mod clock;
 mod config;
 mod database;
+mod erasing;
 mod error;
+mod files;
 mod guard;
 mod hub;
 mod input;
@@ -38,7 +40,14 @@ async fn main() -> anyhow::Result<()> {
 
     // Answers at once, and is healthy once the database is up to date. If that
     // fails, exiting makes the Hub put the earlier version and its data back.
-    let migrated = tokio::spawn(database::migrate(app.clone()));
+    let migrated = tokio::spawn({
+        let app = app.clone();
+        async move {
+            database::migrate(app.clone()).await?;
+            tokio::spawn(erasing::keep_erasing(app));
+            anyhow::Ok(())
+        }
+    });
     let (stop, stopping) = tokio::sync::oneshot::channel();
     let server = axum::serve(listener, app::router(app)).with_graceful_shutdown(async {
         stopping.await.ok();

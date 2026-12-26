@@ -1,7 +1,8 @@
 //! The one place that answers "what may this User do with this Trip?". Every
 //! route with `{trip}` in its address takes [`ToSee`], [`ToChange`] or
 //! [`ToShare`], as its first argument, and what isn't a request to a Trip's own
-//! address asks [`role`]. A query about several Trips or Users joins the view
+//! address asks [`role`]. To a deleted Trip nobody is anything, and only
+//! [`ToBringBack`] finds it. A query about several Trips or Users joins the view
 //! `trip_people`, which says who has which role.
 //!
 //! Someone with no role gets the answer for a Trip that doesn't exist, and
@@ -18,7 +19,7 @@ use serde::Serialize;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::{app::App, error::Error, guard::SignedIn, users::User};
+use crate::{app::App, erasing::KEPT, error::Error, guard::SignedIn, users::User};
 
 /// What a User is to a Trip. Those who have no role may not know it exists.
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type)]
@@ -78,6 +79,27 @@ impl FromRequestParts<Arc<App>> for ToShare {
 
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
         trip_for(parts, app, Role::may_share).await.map(Self)
+    }
+}
+
+/// The Trip in the route's address, which this User deleted and may bring back.
+/// To anyone else, or once its time is up, it doesn't exist.
+pub struct ToBringBack(pub Uuid);
+
+impl FromRequestParts<Arc<App>> for ToBringBack {
+    type Rejection = Error;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
+        let SignedIn(user) = SignedIn::from_request_parts(parts, app).await?;
+        let trip = id_in_path(parts, app, "trip").await?;
+        sqlx::query_scalar("SELECT id FROM trips WHERE id = $1 AND owner_id = $2 AND deleted_at > $3")
+            .bind(trip)
+            .bind(&user.id)
+            .bind(app.clock.now() - KEPT)
+            .fetch_optional(&app.database)
+            .await?
+            .map(Self)
+            .ok_or(Error::NotFound)
     }
 }
 
