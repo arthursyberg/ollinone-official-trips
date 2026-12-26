@@ -2,9 +2,11 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { api } from "../api.ts";
+  import { Attempt } from "../attempt.svelte.ts";
   import { me } from "../me.svelte.ts";
   import type { Link } from "../places.ts";
   import { at } from "../router.svelte.ts";
+  import Busy from "./Busy.svelte";
   import Menu from "./Menu.svelte";
   import Problem from "./Problem.svelte";
 
@@ -13,16 +15,12 @@
   // The front page stands for everything that no other place has.
   const here = $derived(places.findLast(({ href }) => at.path.startsWith(href))?.href);
 
-  let failed = $state<boolean>();
-  async function signOut(everywhere: boolean) {
-    failed = undefined;
-    try {
+  const leaving = new Attempt();
+  const signOut = (everywhere: boolean) =>
+    leaving.make(async () => {
       const { next } = await api<{ next: string }>("POST", "/auth/sign-out", { everywhere });
       location.assign(next);
-    } catch {
-      failed = everywhere;
-    }
-  }
+    });
 </script>
 
 <header>
@@ -46,8 +44,9 @@
     </Menu>
   </div>
 </header>
-{#if failed !== undefined}
-  <Problem retry={() => signOut(failed!)}>You’re still signed in, because that didn’t work.</Problem>
+<Busy busy={leaving.busy} />
+{#if leaving.failed}
+  <Problem retry={leaving.again}>You’re still signed in, because that didn’t work.</Problem>
 {/if}
 
 <style>
