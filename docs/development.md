@@ -74,7 +74,7 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **Which Day is today.** `src/today.rs` is the one place that works out whether a Trip is still to come, happening or over, and on which Day it is. It follows the clocks in its Towns: a Day lasts until midnight in the last Town on it, a Day without one is where the Day before was, and on a day with a flight or train the clocks change when that arrives. Only a Trip with no Town so far goes by the browser, whose time zone `api()` sends as `time-zone`. The Trip's `today` has every moment at which the answer changes, and in a page `at(trip)` from `web/src/today.ts` gives the one for now: `{ phase, day, town }`. It changes by itself while the page is open, so whatever is being typed has to survive that. Never compare a Day's date with the browser's.
 
-**A page.** Write it in `web/src/pages/`, in a `<Page title="...">` from `web/src/parts/`, and add it to `pages` in `web/src/App.svelte`. A pattern such as `/trips/:trip` passes `params.trip`. Ask the server through `api()` in `web/src/api.ts`. The content security policy in `src/guard.rs` allows no `style="..."` in markup; use classes, or `style:name={value}`.
+**A page.** Write it in `web/src/pages/`, in a `<Page title="...">` from `web/src/parts/`, and add it to `pages` in `web/src/App.svelte`. A pattern such as `/trips/:trip` passes `params.trip`. No page shows before its fonts are here, for at most 3 seconds, so that nothing moves under someone's finger later: see `web/src/lettering.svelte.ts`. Ask the server through `api()` in `web/src/api.ts`. The content security policy in `src/guard.rs` allows no `style="..."` in markup; use classes, or `style:name={value}`.
 
 **A tab of a Trip.** Write it as a file in `web/src/pages/trip/`, and add it to `tabs.ts` there, which also says which tab a Trip opens on before, during and after. It gets the `trip` and `open`, whose `change("POST", "/days", {...})` changes something under the Trip's address and shows the Trip as it is then. Show what changes something only `{#if mayChange(trip)}`, so that a Viewer sees nothing they can't use. Make each change in an `Attempt` from `web/src/attempt.svelte.ts`, which remembers it so that a `<Problem>` can try again.
 
@@ -112,6 +112,8 @@ test("what a User sees", async ({ signIn, open, clock, hub }) => {
 An open page asks for the Trip again whenever something changes, also after its own change, and its stream of events is a request too. So a test that loses or holds back a `GET` names its exact address. `listen` in `test/harness/events.ts` hears what a page hears.
 
 `open` fails the test if the page asks any other address for anything. `lose(page, "POST")` loses the page's next request of that kind, to test what it says then. `test/harness/pictures.ts` tells which colors and fonts a part of a page is really drawn with. Every new page gets a `fitsEveryScreen` test, and its main task one with touch alone and one with the keyboard alone, as in `test/screens.spec.ts`.
+
+`test/whole.spec.ts` opens every page and dialog, full of long names, with a Viewer's and an empty one beside it, at every size, zoomed to 200% and in every color set. **Add a new page or dialog to `sights` in `test/harness/world.ts`**, with what opens it. Then also look at it yourself on a small phone: a test doesn't see that something is ugly.
 
 ## The list of Towns
 

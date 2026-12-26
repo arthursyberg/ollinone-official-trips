@@ -74,6 +74,11 @@ for (const { when, at, seen } of sights) {
       await expect(page.getByRole("heading").first()).toBeAttached();
       await expect(page.getByText("Loading…")).toHaveCount(0);
       await act?.(page);
+      // With less motion, nothing takes long enough to be seen moving.
+      const moving = await page.evaluate(
+        () => document.getAnimations().filter(({ effect }) => Number(effect!.getComputedTiming().duration) > 1).length,
+      );
+      expect(moving, `what moves on ${name}`).toBe(0);
       for (const size of [...Object.values(screens), zoomed]) {
         await page.setViewportSize(size);
         const wider = await page.evaluate(() => {
