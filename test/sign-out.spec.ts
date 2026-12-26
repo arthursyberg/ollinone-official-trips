@@ -58,6 +58,16 @@ test("signing out works while the Hub is unreachable", async ({ signIn, hub, clo
   expect((await ana.api.get("/api/me")).status()).toBe(401);
 });
 
+test("signing out says whether that is everywhere, and anything else is refused", async ({ signIn }) => {
+  const ana = await signIn("ana");
+  const headers = { "content-type": "application/json" };
+  for (const data of ["{", "{}", '{"everywhere":"yes"}']) {
+    const response = await ana.api.post("/auth/sign-out", { data: Buffer.from(data), headers });
+    expect([response.status(), await response.json()], data).toEqual([400, { error: "invalid" }]);
+  }
+  expect((await ana.api.get("/api/me")).status()).toBe(200);
+});
+
 test("signing out during a renewal leaves nothing behind at the Hub", async ({ signIn, hub, clock }) => {
   const ana = await signIn("ana");
   await clock.pass(15);

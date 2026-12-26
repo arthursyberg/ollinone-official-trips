@@ -24,6 +24,7 @@ use crate::{
     error::Error,
     guard,
     hub::{CALLBACK, SignIn},
+    input::Body,
     sessions,
 };
 
@@ -167,7 +168,7 @@ struct Next {
 async fn sign_out(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
-    Json(SignOut { everywhere }): Json<SignOut>,
+    Body(SignOut { everywhere }): Body<SignOut>,
 ) -> Result<Json<Next>, Error> {
     let mut next = "/signed-out".to_owned();
     if let Some(cookie) = guard::session_cookie(&headers) {
