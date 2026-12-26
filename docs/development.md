@@ -27,7 +27,9 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **A route.** Write it in a module in `src/routes/`, and merge its `routes()` into `signed_in` in `src/app.rs`. Take `SignedIn(user)` to know who asks. `?` turns any failure into a 500 that tells the browser nothing; return an `Error` for a refusal. Take what the page sends as `Body<T>` from `src/input.rs`. Put its path under `/api/`, or a browser without a session gets a redirect and not a 401. Then add its line to `test/permissions.spec.ts`, which fails until you do.
 
-**A route about a Trip.** Its address starts with `/api/trips/{trip}`, and its first argument is `ToSee(trip)` or `ToChange(trip)` from `src/access.rs`. That is the one place that knows what a User may do with a Trip: whoever may not see it gets the 404 of a Trip that doesn't exist, whatever else is wrong with the request. In `test/permissions.spec.ts`, `{trip}` and `{day}` stand for real ones.
+**A route about a Trip.** Its address starts with `/api/trips/{trip}`, and its first argument is `ToSee(trip)`, `ToChange(trip)` (Owner and Editors) or `ToShare(trip)` (Owner only) from `src/access.rs`. That is the one place that knows what a User may do with a Trip: whoever may not see it gets the 404 of a Trip that doesn't exist, and whoever may only see it a 403, whatever else is wrong with the request. A query about several Trips or Users joins the view `trip_people`, which has a row for everyone who can see a Trip. After anything that takes access away, end their being a Traveler too, as `src/routes/people.rs` does.
+
+**Its line in the permission tests.** `"PUT /api/trips/{trip}/start": toChange(204, { startsOn: "2026-09-12" })` says who the route is for, the status they get and what they send. There are `signedIn`, `toSee`, `toChange` and `toShare`, and `{ ...toSee(200), Viewer: 403 }` makes an exception. What else the address names, such as `{day}`, gets a real one in `prepare`.
 
 **A table.** Add `migrations/000N_what.sql`, and never change one that has been released. What a User alone owns references `users` with `ON DELETE CASCADE`, so that User Deletion erases it. Raise `dataVersion` in `apps/trips/ollinone.yaml` when a migration changes the shape of data that a release has written.
 
@@ -35,7 +37,7 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **A page.** Write it in `web/src/pages/`, in a `<Page title="...">` from `web/src/parts/`, and add it to `pages` in `web/src/App.svelte`. A pattern such as `/trips/:trip` passes `params.trip`. Ask the server through `api()` in `web/src/api.ts`. The content security policy in `src/guard.rs` allows no `style="..."` in markup; use classes, or `style:name={value}`.
 
-**A tab of a Trip.** Write it as a file in `web/src/pages/trip/`, and add it to `tabs.ts` there. It gets the `trip` and `open`, whose `change("POST", "/days", {...})` changes something under the Trip's address and shows the Trip as it is then. Make each change in an `Attempt` from `web/src/attempt.svelte.ts`, which remembers it so that a `<Problem>` can try again.
+**A tab of a Trip.** Write it as a file in `web/src/pages/trip/`, and add it to `tabs.ts` there. It gets the `trip` and `open`, whose `change("POST", "/days", {...})` changes something under the Trip's address and shows the Trip as it is then. Show what changes something only `{#if mayChange(trip)}`, so that a Viewer sees nothing they can't use. Make each change in an `Attempt` from `web/src/attempt.svelte.ts`, which remembers it so that a `<Problem>` can try again.
 
 **How a page looks.** Every screen is made of the same parts, and `web/src/test/Parts.svelte` shows how to use all of them:
 

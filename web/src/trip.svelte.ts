@@ -9,6 +9,9 @@ export interface Day {
   date: string | null;
 }
 
+/** What a User is to a Trip. */
+export type Role = "owner" | "editor" | "viewer";
+
 export interface Trip {
   id: string;
   name: string;
@@ -16,7 +19,12 @@ export interface Trip {
   /** The date of Day 1. */
   startsOn: string | null;
   days: Day[];
+  /** What the User who is signed in is to it. */
+  role: Role;
 }
+
+/** Whether the signed-in User may change the Trip. Leave out every control that they can't use. */
+export const mayChange = ({ role }: Pick<Trip, "role">) => role !== "viewer";
 
 /** A Trip as the list of them has it, with only the number of Days. */
 export type ListedTrip = Omit<Trip, "days"> & { days: number };
@@ -41,6 +49,8 @@ export class OpenTrip {
   gone = $state(false);
   /** The server gave no answer, so what is here may be old. */
   unanswered = $state(false);
+  /** The last change was refused, because the User's role is another one now. */
+  refused = $state(false);
   #path: string;
   #asked = 0;
 
@@ -67,13 +77,16 @@ export class OpenTrip {
   /**
    * Changes something under the Trip's address, such as `/days`, and shows the
    * Trip as it is then. Call it in an `Attempt`: it throws if nothing changed.
+   * It doesn't if the User lost the Trip or their role, which the page says.
    */
   change = async <Answer = void>(method: string, path: string, body?: unknown): Promise<Answer | undefined> => {
+    this.refused = false;
     try {
       return await api<Answer>(method, this.#path + path, body);
     } catch (error) {
+      if (error instanceof Refused && error.code === "forbidden") this.refused = true;
       // Someone removed what this was about, which the page is about to show.
-      if (!(error instanceof Refused && error.code === "not_found")) throw error;
+      else if (!(error instanceof Refused && error.code === "not_found")) throw error;
     } finally {
       await this.load();
     }

@@ -3,7 +3,7 @@
   import { tick } from "svelte";
   import { Attempt } from "../../attempt.svelte.ts";
   import Problem from "../../parts/Problem.svelte";
-  import { MOST_DAYS } from "../../trip.svelte.ts";
+  import { mayChange, MOST_DAYS } from "../../trip.svelte.ts";
   import DayList from "./DayList.svelte";
   import DayPlan from "./DayPlan.svelte";
   import type { TabProps } from "./tabs.ts";
@@ -46,6 +46,7 @@
     {#each trip.days as day, i (day.id)}
       <DayPlan
         {day}
+        changing={mayChange(trip)}
         onaddbefore={() => addDay(i)}
         onaddafter={() => addDay(i + 1)}
         onremove={trip.days.length > 1 ? () => removeDay(i) : undefined}
