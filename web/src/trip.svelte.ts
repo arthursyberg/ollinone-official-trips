@@ -125,6 +125,13 @@ export interface Trip {
   bookings: Booking[];
   /** Through everything that is on a Day, but for skipped Stops. */
   route: Route;
+  /** What fills the letters of its name. */
+  letters: {
+    /** The ids of their entries in the Journal, one after another. */
+    photos: string[];
+    /** Whether someone chose them. If not, Trips took some from the whole Journal. */
+    chosen: boolean;
+  };
   /** Who is going, for those who may see whom a Booking is for. */
   travelers: { id: string; username: string }[] | null;
 }

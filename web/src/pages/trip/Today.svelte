@@ -90,7 +90,11 @@
   </div>
 {:else}
   <Empty title={now.phase === "after" ? "This trip is over" : "This trip hasn’t started yet"}>
-    <p><a href="/trips/{trip.id}/plan">See the plan</a></p>
+    {#if now.phase === "after"}
+      <p><a href="/trips/{trip.id}/keepsake">Look back on it</a></p>
+    {:else}
+      <p><a href="/trips/{trip.id}/plan">See the plan</a></p>
+    {/if}
   </Empty>
 {/if}
 

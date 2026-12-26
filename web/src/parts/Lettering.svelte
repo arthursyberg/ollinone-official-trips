@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import { SvelteSet } from "svelte/reactivity";
-  import { BLOCK, EDGE, fonts, layOut } from "../lettering.svelte.ts";
+  import { BLOCK, EDGE, fonts, layOut, widthOf } from "../lettering.svelte.ts";
 
   interface Props {
     name: string;
@@ -36,8 +36,14 @@
   const letters = $derived(
     layout?.lines.flatMap(({ y, letters }) => letters.map((letter) => ({ ...letter, y }))) ?? [],
   );
-  // The writing above keeps its size when the name shrinks, and overlaps it a little.
-  const script = $derived(above ? { size: size * 0.38, height: size * 0.6 } : { size: 0, height: 0 });
+  // The writing above keeps its size when the name shrinks, and almost touches it.
+  const script = $derived(above ? { size: size * 0.38, height: size * 0.73 } : { size: 0, height: 0 });
+  /** Where it starts: over the first letter, or as far to the left as it needs to fit. */
+  const start = $derived.by(() => {
+    if (!above || !letters.length) return 0;
+    const first = Math.min(...letters.map(({ x }) => x)) - edge;
+    return Math.max(0, Math.min(first, (width - script.size * widthOf(above, "Yellowtail")) / 2));
+  });
   const edge = $derived(layout ? EDGE * layout.size : 0);
   /** Photos that didn't load. The plain letters show in their place. */
   const failed = new SvelteSet<string>();
@@ -49,10 +55,12 @@
     return groups.flatMap((letters, i) => {
       const photo = photos[i % photos.length]!;
       if (!letters.length || failed.has(photo)) return [];
-      const x = Math.min(...letters.map((letter) => letter.x));
-      const y = letters[0]!.y - face.above * size;
-      const width = Math.max(...letters.map((letter) => letter.x + letter.width)) - x;
-      const height = letters.at(-1)!.y + face.below * size - y;
+      // Round letters reach a little further than straight ones, on every side.
+      const further = 0.03 * size;
+      const x = Math.min(...letters.map((letter) => letter.x)) - further;
+      const y = letters[0]!.y - face.above * size - further;
+      const width = Math.max(...letters.map((letter) => letter.x + letter.width)) - x + further;
+      const height = letters.at(-1)!.y + face.below * size - y + further;
       return [{ photo, letters, x, y, width, height }];
     });
   });
@@ -113,7 +121,7 @@
           class="above"
           font-size={script.size}
           stroke-width={script.size * 0.2}
-          transform="translate({size * 0.06} {script.height - size * 0.02}) rotate(-7)"
+          transform="translate({start + size * 0.06} {script.height - size * 0.02}) rotate(-7)"
         >
           {above}
         </text>

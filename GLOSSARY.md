@@ -37,7 +37,7 @@ The notes and photos **Users** attach to a **Trip**'s **Days** and **Stops**, ea
 _Avoid_: Diary, blog, album, memories
 
 **Keepsake**:
-How a **Trip** opens once it is over: its cover photo, **Route** and **Journal** first, with skipped **Stops** hidden and **Bookings** folded away. It is the same **Trip**, still open to changes, not a copy.
+How a **Trip** opens once it is over: its name in letters filled with photos, its **Route** and its **Journal** first, with skipped **Stops** hidden and **Bookings** folded away. It is the same **Trip**, still open to changes, not a copy.
 _Avoid_: Archive, memory, album, scrapbook
 
 **Postcard**:
@@ -51,7 +51,7 @@ _Avoid_: Theme, style, skin
 ## People
 
 **Owner**:
-The **User** a **Trip** belongs to, at first the one who made it. Only the **Owner** shares or deletes the **Trip**; when their account is deleted, a shared **Trip** passes to its longest-standing **Editor**, or to a **Viewer** if it has none.
+The **User** a **Trip** belongs to, at first the one who made it. Only the **Owner** shares or deletes the **Trip**, or moves what others added to its **Journal**; when their account is deleted, a shared **Trip** passes to its longest-standing **Editor**, or to a **Viewer** if it has none.
 _Avoid_: Organizer, creator, admin
 
 **Editor**:

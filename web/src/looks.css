@@ -146,8 +146,10 @@
   --land: #ffe6dc;
 }
 
-/* Made from the set, so they are worked out again wherever one is worn. */
-[data-colors] {
+/* Made from the set, so they are worked out again wherever one is worn, and in what opens over a dark part of a page. */
+[data-colors],
+dialog,
+[popover] {
   /* Text that matters less, on light, panel, soft or white. */
   --quiet: color-mix(in srgb, var(--deep) 80%, var(--light));
   /* The edge of a field, and a line between rows. */

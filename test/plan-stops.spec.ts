@@ -232,6 +232,7 @@ test("removing a Day keeps its Stops as Ideas, and says so beforehand", async ({
 test("after a Trip, a Stop is marked as skipped and another is added", async ({ signIn, open }) => {
   const ana = await signIn("ana");
   const page = await open(ana, await make(ana, [["Lighthouse"]], [], { startsOn: "2025-09-12" }));
+  await page.getByRole("link", { name: "Plan" }).click();
   await button(page, "More for Lighthouse").click();
   await button(page, "Mark as skipped").click();
   await expect(row(page, "Lighthouse")).toContainText("Skipped");

@@ -4,6 +4,7 @@
   import { api } from "../api.ts";
   import { Attempt } from "../attempt.svelte.ts";
   import { clock, dayAndMonth, month } from "../dates.svelte.ts";
+  import { inLettersOf } from "../journal.ts";
   import Empty from "../parts/Empty.svelte";
   import Greetings from "../parts/Greetings.svelte";
   import Loading from "../parts/Loading.svelte";
@@ -76,7 +77,7 @@
             <li>
               <a href="/trips/{trip.id}">
                 <!-- The name under it says it to screen readers. -->
-                <div aria-hidden="true"><Greetings look={trip.look} name={trip.name} /></div>
+                <div aria-hidden="true"><Greetings look={trip.look} name={trip.name} photos={inLettersOf(trip)} /></div>
                 <strong>{trip.name}</strong>
               </a>
               <span class="quiet">{about(trip)}</span>

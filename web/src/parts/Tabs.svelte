@@ -52,8 +52,8 @@
   }
 
   a[aria-current] {
-    background: var(--light);
-    color: var(--deep);
+    background: var(--page, var(--light));
+    color: var(--on-page, var(--deep));
   }
 
   a:focus-visible {

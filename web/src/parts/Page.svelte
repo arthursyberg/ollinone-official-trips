@@ -29,6 +29,8 @@
     above?: string;
     /** For a phone in one hand: the tabs are at the bottom, and the name is plain and takes less room. */
     low?: boolean;
+    /** For a Keepsake: the name is as large as the page is wide, and the page under it is dark. */
+    grand?: boolean;
     /** What the tabs belong to, if that isn't the name. */
     tabsOf?: string;
     /** Beside the name, or in the bar on top if there is none. */
@@ -44,6 +46,7 @@
     photos,
     above,
     low = false,
+    grand = false,
     tabsOf = name,
     actions,
     tabs,
@@ -65,18 +68,20 @@
 <svelte:head><title>{title === "Trips" ? title : `${title} · Trips`}</title></svelte:head>
 
 <Header {places} action={name ? undefined : actions} />
-<main>
+<main class={{ grand }}>
   {#if name}
     <div class="banner">
       <Background background={look.background} />
       <div class="front">
-        <h1><Lettering {name} {photos} {above} plain={low} room={low ? 2.4 : undefined} /></h1>
+        <h1>
+          <Lettering {name} {photos} {above} plain={low} centered={grand} room={low ? 2.4 : grand ? 1.3 : undefined} />
+        </h1>
         {#if actions}<div class="buttons">{@render actions()}</div>{/if}
       </div>
       {#if tabs}<Tabs label={tabsOf!} {tabs} {low} />{/if}
     </div>
   {/if}
-  <div class="content">{@render children()}</div>
+  <div class={["content", { deep: grand }]}>{@render children()}</div>
 </main>
 
 <style>
@@ -109,5 +114,27 @@
     h1 {
       flex-basis: 100%;
     }
+  }
+
+  .grand {
+    /* The open tab joins the page under it. */
+    --page: var(--deep);
+    --on-page: var(--light);
+  }
+
+  .grand .front {
+    display: block;
+    padding-block: clamp(0.5rem, 3vw, 3.5rem) clamp(1.75rem, 5vw, 5.5rem);
+  }
+
+  .grand h1 {
+    width: min(100%, 70rem + 10vw);
+    margin-inline: auto;
+    font-size: clamp(5rem, min(27vw, 42svh), 9rem + 10vw);
+  }
+
+  /* So that nothing light shows under a short one. */
+  :global(:root:has(main.grand)) {
+    background: var(--deep);
   }
 </style>

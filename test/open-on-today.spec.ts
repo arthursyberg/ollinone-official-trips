@@ -73,11 +73,13 @@ test("a Trip opens on today from its first Day to its last, and on the plan befo
 
   await clock.set("2026-09-15T04:00:00Z");
   await page.goto(maine.page);
-  await expect(title(page)).toHaveAccessibleName("Maine");
+  await expect(title(page)).toHaveAccessibleName("Greetings from Maine");
   await expect(tab(page, "Today")).toBeHidden();
   // Someone may have kept the address.
   await page.goto(`${maine.page}/today`);
   await expect(page.getByText("This trip is over")).toBeVisible();
+  await page.getByRole("link", { name: "Look back on it" }).click();
+  await expect(title(page)).toHaveAccessibleName("Greetings from Maine");
 });
 
 test("addresses and confirmation numbers are one tap away, one-handed on a small phone", async ({

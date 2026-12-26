@@ -17,9 +17,18 @@
   }
   let { look, name, photos = [], cover }: Props = $props();
   let failed = $state("");
+
+  /** Whether the card is on the screen or about to be. A long list doesn't load all of its photos at once. */
+  let near = $state(false);
+  let card: HTMLElement;
+  $effect(() => {
+    const seen = new IntersectionObserver(([entry]) => (near ||= entry!.isIntersecting), { rootMargin: "50%" });
+    seen.observe(card);
+    return () => seen.disconnect();
+  });
 </script>
 
-<div class="greetings-card" data-colors={look.colors}>
+<div class="greetings-card" bind:this={card} data-colors={look.colors}>
   <div class={["art", { covered: cover }]}>
     {#if cover && cover !== failed}
       <img src={cover} alt="" onerror={() => (failed = cover)} />
@@ -30,7 +39,7 @@
       {#if cover}
         <Lettering {name} plain centered room={1} />
       {:else}
-        <Lettering {name} {photos} above="Greetings from" centered room={1.5} />
+        <Lettering {name} photos={near ? photos : []} above="Greetings from" centered room={1.5} />
       {/if}
     </div>
   </div>

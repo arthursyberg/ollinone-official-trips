@@ -57,7 +57,9 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **A file.** `src/files.rs` keeps the files of a Trip in one folder, each named by the id that its row has. `receive` streams what a request carries to there, and refuses what is too large or isn't a PDF, JPEG, PNG or WebP by its contents. For what the server makes itself, make a `New::for_trip` and `write` it. Either gives a `New`: hold it until the row is committed, and call `keep()` right before, or the file is erased again. A Trip's files go with the Trip, and a file without a row is erased at start and each hour, so **add your table to the query in `sweep_folder`**. Hand a file out with `serve`, once the route has asked who may have it, and `erase` it after its row is deleted. What a User uploaded may be hostile: unless the server made it anew, as it does with photos, send the headers of `src/routes/booking_files.rs` with it. The page sends a file with `open.write("POST", path, file)`. Upload one in `fullTrip` too.
 
-**An entry in the Journal.** `src/routes/journal.rs` has all that is the same for notes and photos. An entry is always on a Day, and may be about a Stop there: the database moves it along with the Stop, and leaves it on the Day when the Stop is deleted. In a page, `web/src/journal.ts` says whom an entry is credited to, what a photo is called for who can't see it, and its address.
+**An entry in the Journal.** `src/routes/journal.rs` has all that is the same for notes and photos. An entry is always on a Day, and may be about a Stop there: the database moves it along with the Stop, and leaves it on the Day when the Stop is deleted. In a page, `web/src/journal.ts` says whom an entry is credited to, what a photo is called for who can't see it, and its address. Whoever added an entry changes it; the Owner may also move or remove it. `web/src/pages/trip/Entries.svelte` shows the entries, for the Journal's tab and for the Keepsake.
+
+**The photos in the letters of a name.** `src/letters.rs` says which ones: those that someone chose, or else some from the whole Journal. Pages get them as the Trip's `letters`, and `inLettersOf(trip)` in `web/src/journal.ts` has their addresses for `photos` of a `<Page>` or `<Greetings>`. A chosen one is a mark on its entry, so it is gone when the entry is, and leaves no hole.
 
 **A photo.** `src/photo.rs` decodes what was uploaded and writes the pixels to new files, so that nothing else in it is kept, and never puts the upload itself in file storage. It takes one at a time, however many arrive. The browser shrinks photos in `web/src/shrink.ts`, reads when and where they were taken in `taken.ts`, and `adding.svelte.ts` sends them. Only the Town that `POST /towns/nearest` answers goes on from there, never the location. `test/photos` has photos with everything in them that must not be kept.
 
@@ -78,6 +80,8 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 | The bar on top, a Trip's name, buttons and tabs, in its Look | `<Page title look name photos actions tabs>` |
 | A name in giant letters | `<Lettering>` in a heading, as large as its `font-size` |
 | The same with the Town as its name and the tabs at the bottom of a phone, as on Today | `<Page above low tabsOf>` |
+| The name as large as the page is wide, over a dark page, as on the Keepsake | `<Page above grand>` |
+| Some photos out of many, in an order | `<ChoosePhotos>` |
 | A Trip or Postcard as a card | `<Greetings>` in `<ul class="greetings">` |
 | One of the 10 backgrounds | `<Background>`, as the first thing in a box with `position: relative` |
 | Forms | `<Field>`, `<Choices>`, `<label class="check">` |

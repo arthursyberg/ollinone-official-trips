@@ -7,6 +7,7 @@
   import type { Params } from "../router.svelte.ts";
   import { at } from "../today.ts";
   import { mayChange, OpenTrip } from "../trip.svelte.ts";
+  import { inLettersOf, photoAt } from "../journal.ts";
   import { typed } from "../typed.svelte.ts";
   import NotFound from "./NotFound.svelte";
   import ChangeLook from "./trip/ChangeLook.svelte";
@@ -36,7 +37,7 @@
   const tab = $derived(tabs.find(({ path }) => path === (params.tab ?? opened)));
   const links = $derived(
     tabs
-      .filter(({ path }) => path !== "today" || now?.phase === "now" || tab?.path === path)
+      .filter(({ path, during }) => !during || now?.phase === during || tab?.path === path)
       .map(({ path, label, icon }) => ({
         ...{ href: `/trips/${params.trip}/${path}`, label, icon },
         current: tab?.path === path,
@@ -44,6 +45,14 @@
   );
   /** Today's screen has the Town in giant letters, and only what one needs in the street. */
   const today = $derived(tab?.path === "today" && now?.phase === "now" ? now : undefined);
+
+  const keepsake = $derived(tab?.path === "keepsake" && now?.phase === "after");
+  /** One across the whole width needs all its pixels. */
+  const photos = $derived.by(() => {
+    if (!trip) return [];
+    const [only, another] = trip.letters.photos;
+    return keepsake && only && !another ? [photoAt(trip.id, only)] : inLettersOf(trip);
+  });
 
   const { adding } = open;
   // Photos that aren't in the Journal yet would be lost with the page.
@@ -78,11 +87,13 @@
     title={trip.name}
     look={trip.look}
     name={today ? (today.town ?? "Today") : trip.name}
-    above={today?.town ? "Today in" : undefined}
+    {photos}
+    above={today?.town ? "Today in" : keepsake ? "Greetings from" : undefined}
     low={!!today}
+    grand={keepsake}
     tabs={links}
     tabsOf={trip.name}
-    actions={today ? undefined : actions}
+    actions={today || keepsake ? undefined : actions}
   >
     {#if open.refused}
       <Problem>That wasn’t saved, because you can only look at this trip now.</Problem>
@@ -90,7 +101,7 @@
     {#if open.unanswered}
       <Problem retry={open.load}>This may not be the latest, because Trips couldn’t ask for it.</Problem>
     {/if}
-    <tab.Screen {trip} {open} />
+    <tab.Screen {trip} {open} {actions} />
   </Page>
   {#if mayChange(trip)}
     {#if choosingLook}<ChangeLook {trip} {open} bind:shown={choosingLook} />{/if}

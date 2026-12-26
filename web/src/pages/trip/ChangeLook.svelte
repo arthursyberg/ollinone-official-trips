@@ -2,6 +2,7 @@
 <script lang="ts">
   import { Attempt } from "../../attempt.svelte.ts";
   import { backgrounds, colorSets, type Look } from "../../look.ts";
+  import { inLettersOf } from "../../journal.ts";
   import Background from "../../parts/Background.svelte";
   import Choices from "../../parts/Choices.svelte";
   import Dialog from "../../parts/Dialog.svelte";
@@ -39,7 +40,7 @@
 
 <Dialog title="Change the look" bind:open={shown} onsubmit={save}>
   {#if saving.failed}<Problem retry={saving.again}>The look wasn’t saved.</Problem>{/if}
-  <figure aria-label="Preview"><Greetings {look} name={trip.name} /></figure>
+  <figure aria-label="Preview"><Greetings {look} name={trip.name} photos={inLettersOf(trip)} /></figure>
   <Choices label="Colors" options={colorSets} bind:value={look.colors}>
     {#snippet picture(colors)}<span class="swatch" data-colors={colors}></span>{/snippet}
   </Choices>

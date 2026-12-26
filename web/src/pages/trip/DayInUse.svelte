@@ -40,8 +40,8 @@
     {booked.length === 1 ? "it" : "them"}, in <a href="/trips/{trip.id}/bookings">Bookings</a>.
   {/if}
   {#if entries.length}
-    It has {what} by {whose} in the <a href="/trips/{trip.id}/journal">Journal</a>: whoever added them can move them to
-    another day, and they or the trip’s owner can remove them.
+    It has {what} by {whose} in the <a href="/trips/{trip.id}/journal">Journal</a>: whoever added them, or the trip’s
+    owner, can move them to another day or remove them.
   {/if}
 </Problem>
 

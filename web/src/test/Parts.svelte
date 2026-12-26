@@ -5,6 +5,7 @@
 <script lang="ts">
   import { backgrounds, colorSets, type Look } from "../look.ts";
   import Background from "../parts/Background.svelte";
+  import ChoosePhotos from "../parts/ChoosePhotos.svelte";
   import Choices from "../parts/Choices.svelte";
   import Dialog from "../parts/Dialog.svelte";
   import Empty from "../parts/Empty.svelte";
@@ -38,6 +39,7 @@
   let kind = $state<"flight" | "train" | "stay" | "car" | "restaurant" | "ticket">("stay");
   let stay = $state({ name: "Harbor inn", town: "", note: "", role: "viewer" });
   let last = $state("nothing yet");
+  let chosen = $state<string[]>([]);
 </script>
 
 <Page title="Parts" {look} {name} {photos} {tabs} {places}>
@@ -141,6 +143,16 @@
       <Greetings look={{ colors: "rose", background: "rays" }} name="Three weeks through Bavaria and the Tyrol" />
     </li>
   </ul>
+
+  {#if photos.length}
+    <ChoosePhotos
+      label="Choose one or two"
+      photos={photos.map((src, i) => ({ id: src, src, alt: `Photo ${i + 1}` }))}
+      most={2}
+      full="That is as many as fit."
+      bind:chosen
+    />
+  {/if}
 
   <p class="hand">Eleven sails came round the point at once.</p>
 </Page>

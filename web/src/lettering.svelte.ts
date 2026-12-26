@@ -90,6 +90,15 @@ function measure(face: Face, text: string): Extent {
   return { pen: width / 100, left: actualBoundingBoxLeft / 100, right: actualBoundingBoxRight / 100 };
 }
 
+/** How wide a text is, in parts of the font's size. */
+export function widthOf(text: string, family: string): number {
+  canvas.font = `100px ${family}`;
+  return canvas.measureText(text).width / 100;
+}
+
+/** How many photos a name has room for, one in each letter. */
+export const lettersIn = (name: string) => spell(name).split(/\s+/).flatMap(pieces).length;
+
 const graphemes = new Intl.Segmenter();
 /** Splits a word into the pieces that take a color or photo each. */
 function pieces(word: string): string[] {

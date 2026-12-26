@@ -29,6 +29,10 @@ export const isPhoto = (entry: Entry): entry is PhotoEntry => entry.photo !== nu
 export const photoAt = (trip: string, entry: string, size?: "small") =>
   `/api/trips/${trip}/photos/${entry}${size ? `/${size}` : ""}`;
 
+/** The addresses of the photos in the letters of a Trip's name. */
+export const inLettersOf = ({ id, letters }: Pick<Trip, "id" | "letters">) =>
+  letters.photos.map((photo) => photoAt(id, photo, "small"));
+
 /** Whom an entry is credited to. */
 export const creditOf = ({ author, left }: Entry) => author ?? (left === "hub" ? "Deleted user" : "Removed user");
 
