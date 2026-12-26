@@ -141,7 +141,7 @@
       label="To"
       rows={3}
       maxlength={120}
-      hint="Only words on the card, such as “The kitchen fridge”. Trips sends it to nobody."
+      hint="Only words on the postcard, such as “The kitchen fridge”. Trips sends it to nobody."
       bind:value={texts.now.to}
     />
   {/if}
@@ -162,7 +162,7 @@
   {#if photos}
     {#if photos.length}
       <ChoosePhotos
-        label="One photo fills the card. Several fill the letters, in the order you choose them."
+        label="One photo fills the front. Several fill the letters, in the order you choose them."
         photos={photos.map((entry) => ({ id: entry.id, src: small(entry.id), alt: altOf(entry, trip) }))}
         most={lettersIn(town.name)}
         full="Every letter has a photo. Take one out to choose another."
