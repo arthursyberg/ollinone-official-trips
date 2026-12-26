@@ -200,7 +200,9 @@ test("a Day with a Booking stays, and the message says what to move", async ({ s
   await nora.api.post(`/api${address}/journal`, { data: { day: days[1].id, text: "Fog" } });
   await button(page, "More for Day 2").click();
   await button(page, "Remove Day 2").click();
-  await expect(page.getByRole("alert")).toContainText(/Room in Bristol\s+is on it.*It has 1 note by you in the Journal/s);
+  await expect(page.getByRole("alert")).toContainText(
+    /Room in Bristol\s+is on it.*It has 1 note by you in the Journal/s,
+  );
   await page.getByRole("alert").getByRole("link", { name: "Bookings" }).click();
   await expect(card(page, "Room in Bristol")).toBeVisible();
 });
