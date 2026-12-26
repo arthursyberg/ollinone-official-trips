@@ -31,16 +31,22 @@
     dialog.showModal();
     // The first field, rather than the cross. For pictures and words to choose from, the one chosen.
     dialog.querySelector<HTMLElement>("form :is(input:not([type=radio]), input:checked, select, textarea)")?.focus();
-    // The browser does this only for a dialog closed by Escape or the cross.
     return () => (opener as HTMLElement | null)?.focus();
   });
+
+  // The browser gives the focus back at once, but tells of `close` only later. Whoever pressed the
+  // button again in between would find `open` still set, so `cancel` and the cross clear it first.
+  const closed = (event: Event) => {
+    // Not a file field that is canceled, nor a dialog that was opened again since.
+    if (event.target === dialog) open = false;
+  };
 </script>
 
 {#if open}
-  <dialog bind:this={dialog} aria-labelledby={id} onclose={() => (open = false)}>
+  <dialog bind:this={dialog} aria-labelledby={id} oncancel={closed} onclose={closed}>
     <header>
       <h2 {id}>{title}</h2>
-      <button type="button" class="bare" aria-label="Close" onclick={() => dialog?.close()}>
+      <button type="button" class="bare" aria-label="Close" onclick={() => (open = false)}>
         <Icon name="close" />
       </button>
     </header>
