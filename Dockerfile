@@ -34,11 +34,11 @@ COPY fonts /fonts
 RUN find /fonts -exec touch -d @0 {} +
 
 FROM alpine:3.24
+# For the itinerary PDF. A layer that is the same in every release, so that an
+# update doesn't download these 34 MB again: in /app it would have its time.
+COPY --from=fonts /fonts /fonts
 WORKDIR /app
-ENV PORT=8080 TRIPS_PAGES=/app/pages TRIPS_FONTS=/app/fonts TRIPS_FILES=/var/lib/trips/files
-# For the itinerary PDF, and 34 MB to download, so first and in a layer that
-# updates share.
-COPY --from=fonts /fonts fonts
+ENV PORT=8080 TRIPS_PAGES=/app/pages TRIPS_FONTS=/fonts TRIPS_FILES=/var/lib/trips/files
 COPY --from=server /src/target/release/trips ./
 COPY --from=pages /src/web/dist pages
 # The Hub's file storage starts as a copy of this folder, owner included.
