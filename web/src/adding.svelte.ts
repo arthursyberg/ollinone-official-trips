@@ -1,7 +1,7 @@
 import { api, Refused, upload } from "./api.ts";
-import { today } from "./dates.svelte.ts";
 import { shrink, Unreadable } from "./shrink.ts";
 import { takenOf } from "./taken.ts";
+import { at } from "./today.ts";
 import type { Town } from "./town.ts";
 import { stopsOn, type OpenTrip } from "./trip.svelte.ts";
 
@@ -200,7 +200,8 @@ export class AddingPhotos {
 
   /** The Day for a photo that doesn't tell: today, or the first. */
   #likely(): string {
-    return this.#dayOf(today.date) ?? this.#open.trip!.days[0]!.id;
+    const trip = this.#open.trip!;
+    return (trip.days.find(({ number }) => number === at(trip).day) ?? trip.days[0]!).id;
   }
 
   /** The same place as the Trip is now: someone may have removed the Day, or the Stop. */

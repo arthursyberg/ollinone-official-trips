@@ -1,6 +1,6 @@
 <!-- A confirmation number that is copied with one tap. -->
 <script lang="ts">
-  let { number }: { number: string } = $props();
+  let { number, dark = false }: { number: string; dark?: boolean } = $props();
 
   let copied = $state(false);
   let failed = $state(false);
@@ -25,7 +25,7 @@
   {#if failed}
     <strong>{number}</strong>
   {:else}
-    <button type="button" class="soft" onclick={copy}>
+    <button type="button" class={{ soft: !dark }} onclick={copy}>
       <span class="spoken">Copy the confirmation number</span>
       {number}
     </button>

@@ -1,7 +1,7 @@
 <!-- The Towns of a Trip on a map, and beside it what happens in each. -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { ends } from "../../booking.ts";
+  import { describe } from "../../booking.ts";
   import { short } from "../../dates.svelte.ts";
   import Empty from "../../parts/Empty.svelte";
   import Icon from "../../parts/Icon.svelte";
@@ -62,11 +62,10 @@
     return `${number} ${one}${number === 1 ? "" : "s"}`;
   }
 
-  function nameOf(item: Item) {
+  function nameOf(item: Item, date: string | null) {
     if (!isMoment(item)) return item.name;
-    const booking = trip.bookings.find(({ id }) => id === item.booking)!;
-    const what = item.moment === "night" ? "night" : ends[booking.kind]?.[item.moment].toLowerCase();
-    return booking.name + (what ? `, ${what}` : "");
+    const { title } = describe(trip, item, date);
+    return item.moment === "night" ? `${title}, night` : title;
   }
 </script>
 
@@ -98,7 +97,7 @@
                     {#each items as item (item.id)}
                       <li>
                         {#if item.time}<time datetime={item.time}>{item.time}</time>{/if}
-                        {nameOf(item)}
+                        {nameOf(item, date)}
                       </li>
                     {/each}
                   </ul>
@@ -113,7 +112,7 @@
 {:else}
   <Empty title="No towns to show yet">
     <p>Once something on a day has an address or a town, it shows here on a map.</p>
-    <a class="button" href="/trips/{trip.id}">Go to the plan</a>
+    <a class="button" href="/trips/{trip.id}/plan">Go to the plan</a>
   </Empty>
 {/if}
 

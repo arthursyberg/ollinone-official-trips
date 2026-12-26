@@ -42,6 +42,22 @@ export function whoFor(trip: Trip, booking: Booking): string | undefined {
   return names.length ? `for ${new Intl.ListFormat("en-GB").format(names)}` : undefined;
 }
 
+/** What there is to say about a moment on a Day with this date, such as `Room in Bristol, check in`, and `2 nights`. */
+export function describe(trip: Trip, moment: Moment, date: string | null) {
+  const booking = trip.bookings.find(({ id }) => id === moment.booking)!;
+  const zone = clock(booking, moment.town);
+  if (moment.moment === "night") {
+    const night = `Night ${daysBetween(booking.startsOn, date!) + 1} of ${nights(booking).split(" ")[0]}`;
+    return { booking, zone, title: booking.name, details: night };
+  }
+  const starts = moment.moment === "start";
+  const what = ends[booking.kind]?.[moment.moment].toLowerCase();
+  const about = booking.kind === "stay" ? (starts ? nights(booking) : undefined) : kinds[booking.kind];
+  const all = [about, zone, starts ? whoFor(trip, booking) : undefined].filter(Boolean).join(", ");
+  const details = all && all[0]!.toUpperCase() + all.slice(1);
+  return { booking, zone, title: booking.name + (what ? `, ${what}` : ""), details };
+}
+
 /** Why someone should look at a Booking that is flagged. */
 export function question({ moved, outside }: NonNullable<Booking["check"]>): string {
   const by = Math.abs(moved) === 1 ? "a day" : `${Math.abs(moved)} days`;

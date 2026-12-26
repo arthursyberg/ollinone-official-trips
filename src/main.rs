@@ -19,6 +19,7 @@ mod plan;
 mod route;
 mod routes;
 mod sessions;
+mod today;
 mod town;
 mod users;
 

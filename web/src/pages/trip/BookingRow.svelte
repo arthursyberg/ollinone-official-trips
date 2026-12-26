@@ -1,7 +1,6 @@
 <!-- What of a Booking happens on a Day: its start, its end or a night of it. -->
 <script lang="ts">
-  import { clock, ends, kinds, nights, whoFor } from "../../booking.ts";
-  import { daysBetween } from "../../dates.svelte.ts";
+  import { describe } from "../../booking.ts";
   import CopyNumber from "../../parts/CopyNumber.svelte";
   import type { Moment } from "../../trip.svelte.ts";
   import type { Planner } from "./planner.svelte.ts";
@@ -10,18 +9,9 @@
   let { moment, date, planner }: { moment: Moment; date: string | null; planner: Planner } = $props();
 
   const trip = $derived(planner.open.trip!);
-  const booking = $derived(trip.bookings.find(({ id }) => id === moment.booking)!);
+  const { booking, zone, title, details } = $derived(describe(trip, moment, date));
   const night = $derived(moment.moment === "night");
   const starts = $derived(moment.moment === "start");
-  /** Such as `, check in`. */
-  const what = $derived(moment.moment === "night" ? undefined : ends[booking.kind]?.[moment.moment].toLowerCase());
-  const zone = $derived(clock(booking, moment.town));
-  const details = $derived.by(() => {
-    if (night) return `Night ${daysBetween(booking.startsOn, date!) + 1} of ${nights(booking).split(" ")[0]}`;
-    const about = booking.kind === "stay" ? (starts ? nights(booking) : undefined) : kinds[booking.kind];
-    const all = [about, zone, starts ? whoFor(trip, booking) : undefined].filter(Boolean).join(", ");
-    return all && all[0]!.toUpperCase() + all.slice(1);
-  });
 </script>
 
 <div class="booking deep">
@@ -30,7 +20,7 @@
   </p>
   <div class="what">
     <h3>
-      <a href="/trips/{trip.id}/bookings#booking-{booking.id}">{booking.name}{what ? `, ${what}` : ""}</a>
+      <a href="/trips/{trip.id}/bookings#booking-{booking.id}">{title}</a>
     </h3>
     {#if details}<p class="quiet">{details}</p>{/if}
     {#if !night}<Where stop={{ address: moment.address, town: zone ? null : moment.town }} />{/if}
