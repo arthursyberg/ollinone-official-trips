@@ -19,7 +19,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::{
-    access::{Part, ToChange, id_in_path},
+    access::{self, Part, ToChange, id_in_path},
     app::App,
     error::Error,
     guard::SignedIn,
@@ -29,7 +29,7 @@ use crate::{
     plan::{self, Plan},
     postcards::{self, Postcard},
     route::Route,
-    routes::{days, journal::is_owner},
+    routes::days,
     today::{self, Zone},
     town::Town,
 };
@@ -191,9 +191,7 @@ async fn change(
             .fetch_optional(&mut *changes)
             .await?
             .ok_or(Error::NotFound)?;
-    if author != Some(user.id) {
-        return Err(Error::Forbidden);
-    }
+    access::may_rewrite(&user, author.as_deref())?;
     sqlx::query(
         "UPDATE postcards SET message = coalesce($2, message), addressee = coalesce($3, addressee) WHERE id = $1",
     )
@@ -218,7 +216,6 @@ async fn remove(
     SignedIn(user): SignedIn,
     State(app): State<Arc<App>>,
 ) -> Result<StatusCode, Error> {
-    let is_owner = is_owner(&app, &user, trip).await?;
     let mut changes = app.database.begin().await?;
     let author: Option<String> =
         sqlx::query_scalar("SELECT author_id FROM postcards WHERE id = $1 AND trip_id = $2 FOR UPDATE")
@@ -227,9 +224,7 @@ async fn remove(
             .fetch_optional(&mut *changes)
             .await?
             .ok_or(Error::NotFound)?;
-    if !is_owner && author != Some(user.id) {
-        return Err(Error::Forbidden);
-    }
+    access::may_remove(&mut *changes, &user, trip, author.as_deref()).await?;
     sqlx::query("DELETE FROM postcards WHERE id = $1")
         .bind(postcard)
         .execute(&mut *changes)

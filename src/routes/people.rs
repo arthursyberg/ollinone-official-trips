@@ -14,7 +14,7 @@ use sqlx::{FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::{
-    access::{self, Role, ToChange, ToShare, UserId},
+    access::{self, Part, Role, ToChange, ToShare, UserId},
     app::App,
     error::Error,
     guard::SignedIn,
@@ -75,7 +75,7 @@ async fn list(
     .await?;
     let sharing = if access::part(&app.database, &user, trip)
         .await?
-        .is_some_and(|part| part.role == Role::Owner)
+        .is_some_and(Part::may_share)
     {
         let everyone = sqlx::query_scalar("SELECT shared_with_everyone FROM trips WHERE id = $1")
             .bind(trip)

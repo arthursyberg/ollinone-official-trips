@@ -19,7 +19,7 @@ use sqlx::{FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::{
-    access::{Role, ToChange, ToSee, id_in_path, part},
+    access::{self, ToChange, ToSee, id_in_path},
     app::App,
     error::Error,
     files,
@@ -28,7 +28,6 @@ use crate::{
     once::{Added, Once},
     routes::days,
     town::Town,
-    users::User,
 };
 
 const LONGEST_NOTE: usize = 5000;
@@ -237,11 +236,6 @@ async fn add(
     Ok(Added(id))
 }
 
-pub async fn is_owner(app: &App, user: &User, trip: Uuid) -> sqlx::Result<bool> {
-    let part = part(&app.database, user, trip).await?;
-    Ok(part.is_some_and(|part| part.role == Role::Owner))
-}
-
 /// What changes about an entry. The rest stays as it is.
 #[derive(Deserialize)]
 struct Changed {
@@ -261,8 +255,6 @@ async fn change(
     State(app): State<Arc<App>>,
     Body(new): Body<Changed>,
 ) -> Result<StatusCode, Error> {
-    let only_moves = new.text.is_none() && new.town.is_none();
-    let may_move = only_moves && is_owner(&app, &user, trip).await?;
     let mut changes = app.database.begin().await?;
     let days = days::lock(&mut changes, trip).await?;
     let (author, now, is_photo): (Option<String>, String, bool) =
@@ -272,8 +264,10 @@ async fn change(
             .fetch_optional(&mut *changes)
             .await?
             .ok_or(Error::NotFound)?;
-    if !may_move && author != Some(user.id) {
-        return Err(Error::Forbidden);
+    if new.text.is_none() && new.town.is_none() {
+        access::may_remove(&mut *changes, &user, trip, author.as_deref()).await?;
+    } else {
+        access::may_rewrite(&user, author.as_deref())?;
     }
     let rewritten = new
         .text
@@ -307,7 +301,6 @@ async fn remove(
     SignedIn(user): SignedIn,
     State(app): State<Arc<App>>,
 ) -> Result<StatusCode, Error> {
-    let is_owner = is_owner(&app, &user, trip).await?;
     let mut changes = app.database.begin().await?;
     let (author, photo): (Option<String>, Option<Uuid>) =
         sqlx::query_as("SELECT author_id, photo FROM entries WHERE id = $1 AND trip_id = $2 FOR UPDATE")
@@ -316,9 +309,7 @@ async fn remove(
             .fetch_optional(&mut *changes)
             .await?
             .ok_or(Error::NotFound)?;
-    if !is_owner && author != Some(user.id) {
-        return Err(Error::Forbidden);
-    }
+    access::may_remove(&mut *changes, &user, trip, author.as_deref()).await?;
     sqlx::query("DELETE FROM entries WHERE id = $1")
         .bind(entry)
         .execute(&mut *changes)

@@ -7,7 +7,8 @@
 //!
 //! Someone with no role gets the answer for a Trip that doesn't exist, and
 //! someone whose role isn't enough a refusal, before anything else about the
-//! request is looked at.
+//! request is looked at. What only an author may do with what they added comes
+//! on top of that, in [`may_rewrite`] and [`may_remove`].
 
 use std::sync::Arc;
 
@@ -16,7 +17,7 @@ use axum::{
     http::request::Parts,
 };
 use serde::Serialize;
-use sqlx::{FromRow, PgPool};
+use sqlx::{FromRow, PgExecutor};
 use uuid::Uuid;
 
 use crate::{app::App, erasing::KEPT, error::Error, guard::SignedIn, users::User};
@@ -43,7 +44,8 @@ impl Part {
         matches!(self.role, Role::Owner | Role::Editor)
     }
 
-    fn may_share(self) -> bool {
+    /// Whether they are the Owner, who also deletes the Trip.
+    pub fn may_share(self) -> bool {
         self.role == Role::Owner
     }
 
@@ -54,7 +56,7 @@ impl Part {
     }
 }
 
-pub async fn part(database: &PgPool, user: &User, trip: Uuid) -> sqlx::Result<Option<Part>> {
+pub async fn part(database: impl PgExecutor<'_>, user: &User, trip: Uuid) -> sqlx::Result<Option<Part>> {
     sqlx::query_as("SELECT role, traveling FROM trip_people WHERE trip_id = $1 AND user_id = $2")
         .bind(trip)
         .bind(&user.id)
@@ -140,6 +142,25 @@ async fn ask(app: &App, user: &User, trip: Uuid, may: fn(Part) -> bool) -> Resul
         None => Err(Error::NotFound),
         Some(part) if may(part) => Ok(()),
         Some(_) => Err(Error::Forbidden),
+    }
+}
+
+/// For what someone added to a Trip, such as an entry in the Journal or a
+/// Postcard: nobody but its author changes what it says. `author` is their id,
+/// or none once the Hub deleted them.
+pub fn may_rewrite(user: &User, author: Option<&str>) -> Result<(), Error> {
+    if author == Some(&user.id) {
+        Ok(())
+    } else {
+        Err(Error::Forbidden)
+    }
+}
+
+/// The same for moving or removing it, which the Trip's Owner may as well.
+pub async fn may_remove(now: impl PgExecutor<'_>, user: &User, trip: Uuid, author: Option<&str>) -> Result<(), Error> {
+    match may_rewrite(user, author) {
+        Err(refused) if !part(now, user, trip).await?.is_some_and(Part::may_share) => Err(refused),
+        _ => Ok(()),
     }
 }
 
