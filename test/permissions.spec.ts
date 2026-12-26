@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { listen } from "./harness/events.ts";
 import { expect, test } from "./harness/index.ts";
+import { upload } from "./harness/journal.ts";
 
 type Role = "editor" | "viewer";
 /** Every kind of person, by what the Owner did about them. `stranger` has no session, and `owner` is the Owner. */
@@ -23,7 +24,12 @@ const people = {
 >;
 type Person = keyof typeof people;
 
-/** The status each of them gets, and what they send. */
+/** What an address or a request names, besides the Trip, by names such as `{day}`. */
+type Ids = Record<string, string>;
+/** For a request that names something in it, or that isn't JSON. */
+type Request = (ids: Ids) => { data?: unknown; multipart?: ReturnType<typeof upload> };
+
+/** The status each of them gets, and what they send: JSON, or a `Request`. */
 type Row = Record<Person, number> & { body?: unknown };
 const all = (status: number, body?: unknown): Row => ({
   stranger: status,
@@ -95,7 +101,16 @@ const routes: Record<string, Row> = {
   "POST /api/trips/{trip}/bookings/{booking}/files": toChange(201, Buffer.from("%PDF-1.7 a room")),
   "GET /api/trips/{trip}/bookings/{booking}/files/{file}": toSeePrivate(200),
   "DELETE /api/trips/{trip}/bookings/{booking}/files/{file}": toChange(204),
+  "GET /api/trips/{trip}/journal": toSee(200),
+  "POST /api/trips/{trip}/journal": toChange(201, (ids: Ids) => ({ data: { day: ids["{day}"], text: "Lunch" } })),
+  // The entry is the Owner's. test/journal.spec.ts has what its author may do.
+  "PATCH /api/trips/{trip}/journal/{entry}": toShare(204, { text: { was: "First!", now: "First" } }),
+  "DELETE /api/trips/{trip}/journal/{entry}": toShare(204),
+  "POST /api/trips/{trip}/photos": toChange(201, (ids: Ids) => ({ multipart: upload({ day: ids["{day}"] }) })),
+  "GET /api/trips/{trip}/photos/{photo}": toSee(200),
+  "GET /api/trips/{trip}/photos/{photo}/small": toSee(200),
   "POST /api/trips/{trip}/towns/guess": toChange(200, { address: "45 Main St, Stonington, ME 04681" }),
+  "POST /api/trips/{trip}/towns/nearest": toChange(200, { lat: 44.1562, lon: -68.6667 }),
   "POST /api/trips/{trip}/towns/search": toChange(200, { name: "Stonington" }),
 };
 
@@ -136,14 +151,11 @@ async function prepare(owner: APIRequestContext, june: string) {
   const { id: file } = await (
     await owner.post(`${at}/bookings/${booking}/files?name=${SECRET}.pdf`, { data: Buffer.from(`%PDF-1.7 ${SECRET}`) })
   ).json();
-  // What a route's address names, besides the Trip.
-  const ids: Record<string, string> = {
-    "{day}": days[0].id,
-    "{stop}": stop,
-    "{user}": june,
-    "{booking}": booking,
-    "{file}": file,
-  };
+  const ids: Ids = { "{day}": days[0].id, "{stop}": stop, "{user}": june, "{booking}": booking, "{file}": file };
+  // On the other Day, so that the first one can be removed.
+  const day = days[1].id;
+  ids["{entry}"] = (await (await owner.post(`${at}/journal`, { data: { day, text: "First!" } })).json()).id;
+  ids["{photo}"] = (await (await owner.post(`${at}/photos`, { multipart: upload({ day }) })).json()).id;
   return { trip, share, ids };
 }
 
@@ -165,7 +177,8 @@ for (const [route, { body, ...statuses }] of Object.entries({ ...routes, ...open
       }
       const ask = (trip: string, body: unknown) => {
         const real = path.replace("{trip}", trip).replace(/{\w+}/g, (name) => ids[name]!);
-        return api.fetch(real, { method, data: body, maxRedirects: 0 });
+        const sent = typeof body === "function" ? (body as Request)(ids) : { data: body };
+        return api.fetch(real, { method, ...sent, maxRedirects: 0 });
       };
       const expected = statuses[person as Person];
       if (path.endsWith("/events") && expected === 200) {

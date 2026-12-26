@@ -5,6 +5,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
+import { upload } from "./journal.ts";
 import { StandInHub } from "./stand-in-hub.ts";
 import { Trips } from "./trips.ts";
 
@@ -47,7 +48,7 @@ interface Fixtures {
    * address. The tests of erasing use it, so what is new in a Trip goes here.
    */
   fullTrip: (owner: Person, name?: string) => Promise<string>;
-  /** File storage: `add` leaves a file for the Trip at this address that nothing in it has, as a crash may. */
+  /** File storage. `add` leaves a file in the folder of the Trip at this address that nothing knows of, as a crash can. */
   files: { add(trip: string): Promise<void>; count(): Promise<number> };
   /** For `clock`: the browsers `open` opened. */
   browsers: BrowserContext[];
@@ -101,6 +102,9 @@ export const test = base.extend<Fixtures>({
         travelers: [owner.id],
       });
       await ask("post", `${trip}/bookings/${booking.id}/files?name=Confirmation.pdf`, Buffer.from("%PDF-1.7 a room"));
+      await ask("post", `${trip}/journal`, { day: days[0].id, text: "First lighthouse before lunch" });
+      const sent = await owner.api.post(`${trip}/photos`, { multipart: upload({ day: days[1].id, town: 4979975 }) });
+      if (!sent.ok()) throw new Error(`a photo: ${sent.status()}`);
       return trip;
     });
   },

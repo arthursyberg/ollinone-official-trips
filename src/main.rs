@@ -14,6 +14,7 @@ mod input;
 mod live;
 mod look;
 mod order;
+mod photo;
 mod plan;
 mod routes;
 mod sessions;

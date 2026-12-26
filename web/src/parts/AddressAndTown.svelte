@@ -1,7 +1,8 @@
 <!--
   The part of a form that asks where something is: its address, and the Town
   that Trips works out from it. The Town is always shown, and can be changed or
-  picked without an address. For Stops and Bookings.
+  picked without an address. For Stops and Bookings, and without an address for
+  photos.
 -->
 <script lang="ts">
   import { tick } from "svelte";
@@ -13,7 +14,8 @@
   interface Props {
     /** The id of the Trip, whose other Towns are likelier. */
     trip: string;
-    address: string;
+    /** Leave it out to ask for the Town only. */
+    address?: string;
     /** `undefined` until the server has worked it out. Then leave it out when saving, and the server does it. */
     town: Town | null | undefined;
   }
@@ -52,8 +54,8 @@
   }
 
   function guess(after?: number) {
-    if (!picked) town = address.trim() ? undefined : null;
-    if (!address.trim()) {
+    if (!picked) town = address?.trim() ? undefined : null;
+    if (!address?.trim()) {
       others = [];
       clearTimeout(waiting);
       asked++;
@@ -78,7 +80,7 @@
 
   async function change() {
     [picking, name, found] = [true, "", undefined];
-    if (address.trim() && !others.length) guess(0);
+    if (address?.trim() && !others.length) guess(0);
     await tick();
     part?.querySelector<HTMLInputElement>("input")?.focus();
   }
@@ -91,7 +93,9 @@
 </script>
 
 <div class="place">
-  <Field label="Address" rows={2} maxlength={300} autocomplete="off" bind:value={address} oninput={() => guess()} />
+  {#if address !== undefined}
+    <Field label="Address" rows={2} maxlength={300} autocomplete="off" bind:value={address} oninput={() => guess()} />
+  {/if}
   <div bind:this={part}>
     <div class="town deep">
       <p role="status">
@@ -101,7 +105,7 @@
         {:else if town === undefined}
           {failed ? "worked out when you save" : "…"}
         {:else}
-          {address.trim() && !picked ? "none found" : "none"}
+          {address?.trim() && !picked ? "none found" : "none"}
         {/if}
       </p>
       {#if picking}

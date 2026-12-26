@@ -19,7 +19,7 @@ const COOKIE: &str = "__Host-trips";
 /// Nothing may come from any other address, or go to one. Loosen it only for
 /// something a page makes itself, such as `blob:`.
 const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
-    img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; \
+    img-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; \
     form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 /// The User a request comes from. A route that takes this can't be reached

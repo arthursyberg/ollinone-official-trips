@@ -127,8 +127,12 @@ async fn remove(ToChange(trip): ToChange, DayId(day): DayId, State(app): State<A
     .bind(index)
     .fetch_one(&mut *changes)
     .await?;
-    if booked {
-        return Err(Error::Conflict("has_bookings"));
+    let entries: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM entries WHERE day_id = $1)")
+        .bind(day)
+        .fetch_one(&mut *changes)
+        .await?;
+    if booked || entries {
+        return Err(Error::Conflict("day_in_use"));
     }
     // The Days after it are a day earlier now, and Bookings are not. One that
     // was inside the Trip's dates may be outside now.

@@ -3,10 +3,11 @@
   import { tick } from "svelte";
   import { Attempt } from "../../attempt.svelte.ts";
   import Problem from "../../parts/Problem.svelte";
-  import { isMoment, MOST_DAYS } from "../../trip.svelte.ts";
+  import { MOST_DAYS, type Day } from "../../trip.svelte.ts";
   import { typed } from "../../typed.svelte.ts";
   import DayList from "./DayList.svelte";
   import ChooseDay from "./ChooseDay.svelte";
+  import DayInUse from "./DayInUse.svelte";
   import DayPlan from "./DayPlan.svelte";
   import DeleteStop from "./DeleteStop.svelte";
   import Ideas from "./Ideas.svelte";
@@ -27,19 +28,12 @@
     void changing.make(() => open.change("POST", "/days", { before }));
   }
 
-  /** The Day that someone last tried to remove. */
-  let removing = $state("");
-  const kept = $derived(trip.days.find(({ id }) => id === removing));
-  /** What is in the way of that. */
-  const booked = $derived(
-    trip.bookings
-      .filter(({ id }) => kept?.items.some((item) => isMoment(item) && item.booking === id))
-      .map(({ name }) => name),
-  );
+  /** The last Day someone wanted to remove. */
+  let removing = $state<Day>();
 
   function removeDay(index: number) {
     const day = trip.days[index]!;
-    removing = day.id;
+    removing = day;
     void changing.make(async () => {
       await open.change("DELETE", `/days/${day.id}`);
       // The button that did it is gone, so the keyboard goes on from the nearest Day.
@@ -54,12 +48,8 @@
   <div class="problem">
     {#if changing.failed === "too_many_days"}
       <Problem>A trip can have {MOST_DAYS} days at most.</Problem>
-    {:else if changing.failed === "has_bookings" && kept && booked.length}
-      <Problem>
-        Day {kept.number} can’t be removed while {new Intl.ListFormat("en-GB").format(booked)}
-        {booked.length === 1 ? "is" : "are"} on it. Give {booked.length === 1 ? "that booking" : "those bookings"} other dates,
-        or delete {booked.length === 1 ? "it" : "them"}, in <a href="/trips/{trip.id}/bookings">Bookings</a>.
-      </Problem>
+    {:else if changing.failed === "day_in_use"}
+      <DayInUse {trip} day={removing!} />
     {:else}
       <Problem retry={changing.again}>That change wasn’t saved.</Problem>
     {/if}

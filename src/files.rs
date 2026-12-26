@@ -1,25 +1,34 @@
 //! File storage: a folder for each Trip, named by its id, holds every file of
-//! that Trip, each named by an id that the database has. The database can't
-//! delete files along with the rest, so what it doesn't know is what's left to
-//! erase, whatever got in the way before.
+//! that Trip. A file is called `<id>.<ending>`, and a row in the database has
+//! that id. The database can't delete files along with the rest, so a folder
+//! without a Trip and a file without a row are what's left to erase, whatever
+//! got in the way before.
 
 use std::{
     collections::HashSet,
     io::ErrorKind,
-    path::PathBuf,
-    sync::{Arc, Mutex},
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::Duration,
 };
 
-use axum::body::Body;
+use axum::{
+    body::Body,
+    extract::Request,
+    http::{HeaderValue, header},
+    response::{IntoResponse, Response},
+};
 use futures_util::StreamExt;
-use tokio::{fs, io::AsyncWriteExt};
+use tokio::{
+    fs::{self, File},
+    io::AsyncWriteExt,
+    time,
+};
+use tower::ServiceExt;
+use tower_http::services::ServeFile;
 use uuid::Uuid;
 
 use crate::{app::App, error::Error};
-
-/// The files that are being stored, and that the database doesn't know yet.
-#[derive(Default)]
-pub struct Arriving(Mutex<HashSet<Uuid>>);
 
 /// Where a Trip's files go. It may not be there yet. Only make it for a Trip
 /// that is in the database already, or `sweep` takes it away.
@@ -27,47 +36,70 @@ pub fn folder(app: &App, trip: Uuid) -> PathBuf {
     app.config.files.join(trip.to_string())
 }
 
-pub fn path(app: &App, trip: Uuid, file: Uuid) -> PathBuf {
-    folder(app, trip).join(file.to_string())
+fn path(app: &App, trip: Uuid, id: Uuid, ending: &str) -> PathBuf {
+    folder(app, trip).join(format!("{id}.{ending}"))
 }
 
-/// A file that is being stored. It is erased again unless someone calls
-/// [`keep`](Self::keep), so whatever goes wrong before leaves nothing.
-pub struct NewFile {
-    app: Arc<App>,
+/// How long an upload may stand still.
+pub const PATIENCE: Duration = Duration::from_secs(20);
+
+/// The ids of files that are being written, whose row isn't saved yet.
+pub type BeingWritten = Mutex<HashSet<Uuid>>;
+
+/// Files for a Trip that get a row of their own. Hold it until that is saved,
+/// and `keep` them right before: until then, letting go of it erases them.
+pub struct New<'a> {
+    app: &'a App,
+    trip: Uuid,
     pub id: Uuid,
-    pub path: PathBuf,
-    kept: bool,
+    written: Vec<PathBuf>,
 }
 
-impl NewFile {
-    /// Makes room for a file of a Trip. Nothing is written yet.
-    pub async fn new(app: &Arc<App>, trip: Uuid) -> Result<Self, Error> {
+impl<'a> New<'a> {
+    pub fn for_trip(app: &'a App, trip: Uuid) -> Self {
         let id = Uuid::new_v4();
-        app.arriving.0.lock().unwrap().insert(id);
-        let file = Self {
-            app: app.clone(),
+        app.being_written.lock().expect("no panic holds it").insert(id);
+        Self {
+            app,
+            trip,
             id,
-            path: path(app, trip, id),
-            kept: false,
-        };
-        fs::create_dir_all(folder(app, trip)).await?;
-        Ok(file)
+            written: Vec::new(),
+        }
     }
 
-    /// For once the database knows it.
-    pub fn keep(mut self) {
-        self.kept = true;
+    /// Writes one of them, and makes sure that it outlasts a power cut.
+    pub async fn write(&mut self, ending: &str, contents: &[u8]) -> anyhow::Result<()> {
+        let mut file = self.create(ending).await?;
+        file.write_all(contents).await?;
+        file.sync_all().await?;
+        Ok(())
+    }
+
+    async fn create(&mut self, ending: &str) -> anyhow::Result<File> {
+        fs::create_dir_all(folder(self.app, self.trip)).await?;
+        let path = path(self.app, self.trip, self.id, ending);
+        self.written.push(path.clone());
+        Ok(File::create_new(path).await?)
+    }
+
+    /// Call it right before the commit, as nobody knows whether one that fails
+    /// went through. If it didn't, `sweep` erases the files.
+    pub fn keep(&mut self) {
+        self.written.clear();
     }
 }
 
-impl Drop for NewFile {
+impl Drop for New<'_> {
     fn drop(&mut self) {
-        if !self.kept {
+        for file in &self.written {
             // If this fails, a sweep does it.
-            std::fs::remove_file(&self.path).ok();
+            std::fs::remove_file(file).ok();
         }
-        self.app.arriving.0.lock().unwrap().remove(&self.id);
+        self.app
+            .being_written
+            .lock()
+            .expect("no panic holds it")
+            .remove(&self.id);
     }
 }
 
@@ -121,15 +153,22 @@ impl Media {
 
 /// Stores what a request carries as it arrives, without holding it in memory
 /// or in `/tmp`. Refuses one of more than `longest` bytes as `too_large`, and
-/// anything that isn't a [`Media`] as `not_a_file_we_take`.
-pub async fn receive(app: &Arc<App>, trip: Uuid, body: Body, longest: u64) -> Result<(NewFile, Media, u64), Error> {
-    let file = NewFile::new(app, trip).await?;
-    let mut out = fs::File::create_new(&file.path).await?;
+/// anything that isn't a [`Media`] as `not_a_file_we_take`. Its name in the
+/// folder ends in `ending`.
+pub async fn receive<'a>(
+    app: &'a App,
+    trip: Uuid,
+    ending: &str,
+    body: Body,
+    longest: u64,
+) -> Result<(New<'a>, Media, u64), Error> {
+    let mut file = New::for_trip(app, trip);
+    let mut out = file.create(ending).await?;
     let mut head: Vec<u8> = Vec::with_capacity(Media::HEAD);
     let mut size = 0;
     let mut body = body.into_data_stream();
-    while let Some(chunk) = body.next().await {
-        // They hung up, or lost the connection.
+    // They may stand still too long, hang up, or lose the connection.
+    while let Some(chunk) = time::timeout(PATIENCE, body.next()).await.map_err(|_| Error::Invalid)? {
         let chunk = chunk.map_err(|_| Error::Invalid)?;
         size += chunk.len() as u64;
         head.extend(chunk.iter().take(Media::HEAD - head.len()));
@@ -150,66 +189,108 @@ pub async fn receive(app: &Arc<App>, trip: Uuid, body: Body, longest: u64) -> Re
     Ok((file, media, size))
 }
 
-/// Erases files that the database has forgotten. A sweep makes up for a failure.
-pub async fn erase(app: &App, trip: Uuid, files: &[Uuid]) {
-    for file in files {
-        if let Err(error) = fs::remove_file(path(app, trip, *file)).await
-            && error.kind() != ErrorKind::NotFound
-        {
-            tracing::error!("erasing a file: {error}");
-        }
+/// Answers with a file, or with nothing if the browser has it already. Whoever
+/// calls it has asked whether this User may have it. The browser may keep it,
+/// but has to ask again each time, as that can change.
+pub async fn serve(app: &App, trip: Uuid, id: Uuid, ending: &str, request: Request) -> Result<Response, Error> {
+    let file = ServeFile::new(path(app, trip, id, ending));
+    let mut response = file.oneshot(request).await?.map(Body::new).into_response();
+    if response.status().is_client_error() {
+        return Err(Error::NotFound);
+    }
+    let headers = response.headers_mut();
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
+    Ok(response)
+}
+
+/// Erases every file with one of these ids, once their rows are gone. Whatever
+/// goes wrong, `sweep` makes up for it.
+pub async fn erase(app: &App, trip: Uuid, ids: impl IntoIterator<Item = Uuid>) {
+    if let Err(error) = erase_all(&folder(app, trip), &ids.into_iter().collect()).await {
+        tracing::error!("erasing files: {error:#}");
     }
 }
 
-/// Erases the files of Trips that are gone, and those in other Trips that
-/// nothing there has, such as after a crash.
+/// Erases the files of Trips that are gone, and files without a row.
 pub async fn sweep(app: &App) -> anyhow::Result<()> {
-    let folders = ids_in(app.config.files.clone()).await?;
+    let mut folders: Vec<Uuid> = Vec::new();
+    let mut found = fs::read_dir(&app.config.files).await?;
+    while let Some(entry) = found.next_entry().await? {
+        folders.extend(entry.file_name().to_str().and_then(|name| name.parse::<Uuid>().ok()));
+    }
     // Asked after looking: whatever has a folder by then was a Trip already.
-    let gone: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM unnest($1) AS id WHERE id NOT IN (SELECT id FROM trips)")
-        .bind(&folders)
-        .fetch_all(&app.database)
-        .await?;
-    for trip in &gone {
-        match fs::remove_dir_all(folder(app, *trip)).await {
+    let gone: HashSet<Uuid> =
+        sqlx::query_scalar("SELECT id FROM unnest($1) AS id WHERE id NOT IN (SELECT id FROM trips)")
+            .bind(&folders)
+            .fetch_all(&app.database)
+            .await?
+            .into_iter()
+            .collect();
+    for trip in folders {
+        if !gone.contains(&trip) {
+            sweep_folder(app, &folder(app, trip)).await?;
+            continue;
+        }
+        match fs::remove_dir_all(folder(app, trip)).await {
             // Another sweep was quicker.
             Err(error) if error.kind() == ErrorKind::NotFound => {}
             result => result?,
         }
     }
-    for trip in folders.into_iter().filter(|trip| !gone.contains(trip)) {
-        sweep_trip(app, trip).await?;
+    Ok(())
+}
+
+/// Erases what a crash or a full disk left in the folder of a Trip.
+async fn sweep_folder(app: &App, folder: &Path) -> anyhow::Result<()> {
+    let mut ids: HashSet<Uuid> = files_in(folder).await?.into_iter().map(|(id, _)| id).collect();
+    if ids.is_empty() {
+        return Ok(());
+    }
+    // In this order: what was being written and no longer is has its row by now.
+    for id in app.being_written.lock().expect("no panic holds it").iter() {
+        ids.remove(id);
+    }
+    // Every table with files belongs here.
+    let known: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT photo FROM entries WHERE photo = ANY($1)
+         UNION ALL SELECT id FROM booking_files WHERE id = ANY($1)",
+    )
+    .bind(ids.iter().copied().collect::<Vec<_>>())
+    .fetch_all(&app.database)
+    .await?;
+    for id in known {
+        ids.remove(&id);
+    }
+    erase_all(folder, &ids).await
+}
+
+async fn erase_all(folder: &Path, ids: &HashSet<Uuid>) -> anyhow::Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    for (id, file) in files_in(folder).await? {
+        if ids.contains(&id) {
+            match fs::remove_file(file).await {
+                Err(error) if error.kind() == ErrorKind::NotFound => {}
+                result => result?,
+            }
+        }
     }
     Ok(())
 }
 
-async fn sweep_trip(app: &App, trip: Uuid) -> anyhow::Result<()> {
-    // In this order: what is there and no longer arriving is in the database
-    // by the time that is asked, or was never kept.
-    let mut there = ids_in(folder(app, trip)).await?;
-    {
-        let arriving = app.arriving.0.lock().unwrap();
-        there.retain(|file| !arriving.contains(file));
-    }
-    // Every table that has files of Trips.
-    let strays: Vec<Uuid> =
-        sqlx::query_scalar("SELECT id FROM unnest($1) AS id WHERE id NOT IN (SELECT id FROM booking_files)")
-            .bind(there)
-            .fetch_all(&app.database)
-            .await?;
-    erase(app, trip, &strays).await;
-    Ok(())
-}
-
-/// The ids that name something in a folder, if that is there.
-async fn ids_in(folder: PathBuf) -> anyhow::Result<Vec<Uuid>> {
-    let mut ids = Vec::new();
+/// Every file in a folder, with the id in its name.
+async fn files_in(folder: &Path) -> anyhow::Result<Vec<(Uuid, PathBuf)>> {
+    let mut files = Vec::new();
     let mut found = match fs::read_dir(folder).await {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(ids),
+        // The Trip went, or never had any.
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(files),
         found => found?,
     };
     while let Some(entry) = found.next_entry().await? {
-        ids.extend(entry.file_name().to_str().and_then(|name| name.parse::<Uuid>().ok()));
+        let name = entry.file_name();
+        let id = name.to_str().and_then(|name| name.split('.').next()?.parse().ok());
+        files.extend(id.map(|id| (id, entry.path())));
     }
-    Ok(ids)
+    Ok(files)
 }

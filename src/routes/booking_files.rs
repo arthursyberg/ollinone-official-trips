@@ -10,26 +10,29 @@ use std::sync::Arc;
 use axum::{
     Json, Router,
     body::Body,
-    extract::{FromRequestParts, Query, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts},
+    extract::{FromRequestParts, Query, Request, State},
+    http::{HeaderValue, StatusCode, header, request::Parts},
+    response::Response,
     routing::{get, post},
 };
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
 use crate::{
-    access::{ToChange, ToSeePrivate, id_in_path},
+    access::{self, ToChange, ToSeePrivate, id_in_path},
     app::App,
     error::Error,
     files::{self, Media},
+    guard::SignedIn,
     routes::{bookings::BookingId, days},
 };
 
 /// In bytes. web/src/pages/trip/BookingForm.svelte says it too.
 const LARGEST: u64 = 25 * 1024 * 1024;
+/// In the Trip's folder. What a file is, only its row says.
+const ENDING: &str = "upload";
 const LONGEST_NAME: usize = 150;
 /// So that nobody fills the Hub with files.
 const MOST_FILES: i64 = 20;
@@ -63,11 +66,14 @@ struct Named {
 async fn add(
     ToChange(trip): ToChange,
     BookingId(booking): BookingId,
+    SignedIn(user): SignedIn,
     State(app): State<Arc<App>>,
     Query(Named { name }): Query<Named>,
     body: Body,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    let (file, media, size) = files::receive(&app, trip, body, LARGEST).await?;
+    let (mut file, media, size) = files::receive(&app, trip, ENDING, body, LARGEST).await?;
+    // An upload takes a while, and this may have changed.
+    access::may_still_change(&app, &user, trip).await?;
     let mut changes = app.database.begin().await?;
     days::lock(&mut changes, trip).await?;
     let others: Option<i64> = sqlx::query_scalar(
@@ -89,10 +95,9 @@ async fn add(
         .bind(size as i64)
         .execute(&mut *changes)
         .await?;
-    changes.commit().await?;
-    let id = file.id;
     file.keep();
-    Ok((StatusCode::CREATED, Json(json!({ "id": id }))))
+    changes.commit().await?;
+    Ok((StatusCode::CREATED, Json(json!({ "id": file.id }))))
 }
 
 /// A name that says what the file is, so that it can't be saved as something
@@ -124,7 +129,8 @@ async fn read(
     BookingId(booking): BookingId,
     FileId(file): FileId,
     State(app): State<Arc<App>>,
-) -> Result<(HeaderMap, Body), Error> {
+    request: Request,
+) -> Result<Response, Error> {
     let (name, media_type): (String, String) = sqlx::query_as(
         "SELECT booking_files.name, type FROM booking_files JOIN bookings ON bookings.id = booking_id
          WHERE booking_files.id = $1 AND booking_id = $2 AND trip_id = $3",
@@ -135,17 +141,17 @@ async fn read(
     .fetch_optional(&app.database)
     .await?
     .ok_or(Error::NotFound)?;
-    let stored = tokio::fs::File::open(files::path(&app, trip, file)).await?;
-    let size = stored.metadata().await?.len();
+    let mut response = files::serve(&app, trip, file, ENDING, request).await?;
     let how = if media_type == Media::Pdf.media_type() {
         "attachment"
     } else {
         "inline"
     };
     let name = utf8_percent_encode(&name, PLAIN);
-    let mut headers = HeaderMap::new();
+    let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, HeaderValue::try_from(media_type)?);
-    headers.insert(header::CONTENT_LENGTH, size.into());
+    // Unlike a photo, it isn't kept on a computer that others use too.
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     headers.insert(
         header::CONTENT_DISPOSITION,
         HeaderValue::try_from(format!("{how}; filename*=UTF-8''{name}"))?,
@@ -160,7 +166,7 @@ async fn read(
         header::HeaderName::from_static("cross-origin-resource-policy"),
         HeaderValue::from_static("same-origin"),
     );
-    Ok((headers, Body::from_stream(ReaderStream::new(stored))))
+    Ok(response)
 }
 
 async fn remove(
@@ -181,6 +187,6 @@ async fn remove(
     if removed.rows_affected() == 0 {
         return Err(Error::NotFound);
     }
-    files::erase(&app, trip, &[file]).await;
+    files::erase(&app, trip, [file]).await;
     Ok(StatusCode::NO_CONTENT)
 }

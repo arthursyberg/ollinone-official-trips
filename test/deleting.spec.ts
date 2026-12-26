@@ -59,6 +59,7 @@ test("bringing a Trip back restores everything about it, its sharing too", async
   const all = async () => ({
     trip: await (await ana.api.get(trip)).json(),
     people: await (await ana.api.get(`${trip}/people`)).json(),
+    journal: await (await ana.api.get(`${trip}/journal`)).json(),
     seen: await Promise.all(people.map(async ({ api }) => (await (await api.get(trip)).json()).role)),
   });
   const before = await all();

@@ -1,5 +1,6 @@
-//! `/api/trips/{trip}/towns`: finding a Town, by an address or by its name.
-//! Both are POST, so that no address ends up in a log of addresses asked for.
+//! `/api/trips/{trip}/towns`: finding a Town, by an address, by its
+//! name, or by where a photo was taken. All are POST, so that none of that ends
+//! up in a log of addresses asked for.
 
 use std::sync::Arc;
 
@@ -11,6 +12,7 @@ use crate::{access::ToChange, app::App, error::Error, input::Body, live::OnlyAsk
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/trips/{trip}/towns/guess", post(guess))
+        .route("/api/trips/{trip}/towns/nearest", post(nearest))
         .route("/api/trips/{trip}/towns/search", post(search))
 }
 
@@ -44,4 +46,22 @@ async fn search(
     let name = town::address(&name)?;
     let towns = towns::named(&name, &town::of(&app.database, trip).await?);
     Ok((Extension(OnlyAsked), Json(towns)))
+}
+
+/// Where a photo was taken. Only the Town leaves here: the point itself is
+/// never kept, nor written to the log.
+#[derive(Deserialize)]
+struct Point {
+    lat: f64,
+    lon: f64,
+}
+
+async fn nearest(
+    ToChange(_): ToChange,
+    Body(Point { lat, lon }): Body<Point>,
+) -> Result<(Extension<OnlyAsked>, Json<Option<towns::Town>>), Error> {
+    if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        return Err(Error::Invalid);
+    }
+    Ok((Extension(OnlyAsked), Json(towns::nearest(lat, lon))))
 }

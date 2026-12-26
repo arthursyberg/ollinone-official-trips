@@ -636,6 +636,6 @@ async fn remove(
         return Err(Error::NotFound);
     }
     changes.commit().await?;
-    files::erase(&app, trip, &stored).await;
+    files::erase(&app, trip, stored).await;
     Ok(StatusCode::NO_CONTENT)
 }

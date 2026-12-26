@@ -36,13 +36,50 @@ export async function api<Answer>(method: string, path: string, body?: unknown):
     typed.signedOut = false;
     return response.status === 204 ? (undefined as Answer) : await response.json();
   }
-  const { error } = await response.json().catch(() => ({ error: "internal" }));
-  if (error === "signed_out") {
+  return refused(await response.json().catch(() => undefined));
+}
+
+/** For an answer that isn't a success, with its JSON if it has any. It doesn't come back when the page is left. */
+function refused(answer: { error?: string } | undefined): Promise<never> {
+  const code = answer?.error ?? "internal";
+  if (code === "signed_out") {
     if (!typed.any) {
       typed.leave();
       return new Promise(() => {});
     }
     typed.signedOut = true;
   }
-  throw new Refused(error);
+  throw new Refused(code);
+}
+
+/** How long an upload may stand still, in milliseconds. Others may be before it. */
+const UPLOAD_PATIENCE = 90_000;
+
+/**
+ * Sends a form with files to an address under `/api/`, and tells how much of it
+ * is there, from 0 to 1. Otherwise like `api`, which can't do that.
+ */
+export async function upload(path: string, form: FormData, progress: (done: number) => void): Promise<void> {
+  const request = new XMLHttpRequest();
+  await new Promise<void>((resolve, reject) => {
+    const fail = () => reject(new Refused("offline"));
+    let patience: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      clearTimeout(patience);
+      patience = setTimeout(() => request.abort(), UPLOAD_PATIENCE);
+    };
+    request.upload.onprogress = ({ loaded, total }) => {
+      wait();
+      progress(loaded / total);
+    };
+    request.onload = () => resolve();
+    request.onerror = request.onabort = fail;
+    request.onloadend = () => clearTimeout(patience);
+    request.open("POST", path);
+    request.responseType = "json";
+    request.send(form);
+    wait();
+  });
+  if (request.status >= 300) return refused(request.response ?? undefined);
+  typed.signedOut = false;
 }

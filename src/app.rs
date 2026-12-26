@@ -12,20 +12,22 @@ use tower_http::compression::CompressionLayer;
 use crate::{
     clock::Clock,
     config::Config,
-    files::Arriving,
+    files::BeingWritten,
     guard,
     hub::Hub,
     live::{self, Live},
+    photo::Darkroom,
     routes,
     sessions::Sessions,
 };
 
 /// Everything a route may need.
 pub struct App {
-    pub arriving: Arriving,
     pub config: Config,
     pub clock: Arc<Clock>,
     pub database: PgPool,
+    pub darkroom: Darkroom,
+    pub being_written: BeingWritten,
     pub hub: Arc<Hub>,
     pub live: Arc<Live>,
     pub sessions: Arc<Sessions>,
@@ -43,10 +45,11 @@ impl App {
         let live = Live::new();
         Ok(Self {
             sessions: Sessions::new(database.clone(), hub.clone(), clock.clone(), live.clone()),
-            arriving: Arriving::default(),
             config,
             clock,
             database,
+            darkroom: Darkroom::default(),
+            being_written: BeingWritten::default(),
             hub,
             live,
             started: AtomicBool::new(false),
@@ -76,8 +79,10 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(routes::days::routes())
         .merge(routes::deleted::routes())
         .merge(routes::events::routes())
+        .merge(routes::journal::routes())
         .merge(routes::pages::routes())
         .merge(routes::people::routes())
+        .merge(routes::photos::routes())
         .merge(routes::stops::routes())
         .merge(routes::towns::routes())
         .merge(routes::trips::routes())

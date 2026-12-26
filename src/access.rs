@@ -131,11 +131,21 @@ impl FromRequestParts<Arc<App>> for ToBringBack {
 async fn trip_for(parts: &mut Parts, app: &Arc<App>, may: fn(Part) -> bool) -> Result<Uuid, Error> {
     let SignedIn(user) = SignedIn::from_request_parts(parts, app).await?;
     let trip = id_in_path(parts, app, "trip").await?;
-    match part(&app.database, &user, trip).await? {
+    ask(app, &user, trip, may).await?;
+    Ok(trip)
+}
+
+async fn ask(app: &App, user: &User, trip: Uuid, may: fn(Part) -> bool) -> Result<(), Error> {
+    match part(&app.database, user, trip).await? {
         None => Err(Error::NotFound),
-        Some(part) if may(part) => Ok(trip),
+        Some(part) if may(part) => Ok(()),
         Some(_) => Err(Error::Forbidden),
     }
+}
+
+/// Asks [`ToChange`] again, for a request that takes long, such as an upload.
+pub async fn may_still_change(app: &App, user: &User, trip: Uuid) -> Result<(), Error> {
+    ask(app, user, trip, Part::may_change).await
 }
 
 /// The id in the route's address under this name. What isn't an id is the id

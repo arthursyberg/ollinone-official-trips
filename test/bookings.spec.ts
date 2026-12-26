@@ -341,7 +341,7 @@ test("a Day with a Booking can't be removed, also between check-in and check-out
   await plan.stop(plan.days[1]!, "Walk");
   for (const day of plan.days.slice(0, 3)) {
     const response = await plan.ask("DELETE", `/days/${day}`);
-    expect([response.status(), await response.json()]).toEqual([409, { error: "has_bookings" }]);
+    expect([response.status(), await response.json()]).toEqual([409, { error: "day_in_use" }]);
   }
   // Nothing happened to its Stops.
   expect((await plan.reads())[1]).toEqual(["Walk", "Room in Bristol, night"]);

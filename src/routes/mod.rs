@@ -9,10 +9,12 @@ pub mod days;
 pub mod deleted;
 pub mod events;
 pub mod health;
+pub mod journal;
 pub mod me;
 pub mod notices;
 pub mod pages;
 pub mod people;
+pub mod photos;
 pub mod stops;
 #[cfg(feature = "test-clock")]
 pub mod test_clock;

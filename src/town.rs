@@ -59,6 +59,7 @@ pub async fn of(database: &PgPool, trip: Uuid) -> Result<Vec<u32>, Error> {
         "SELECT town FROM (
              SELECT town FROM stops WHERE trip_id = $1
              UNION SELECT town FROM bookings WHERE trip_id = $1
+             UNION SELECT town FROM entries WHERE trip_id = $1
              UNION SELECT end_town FROM bookings WHERE trip_id = $1
          ) AS towns WHERE town IS NOT NULL",
     )

@@ -18,6 +18,7 @@
 >
   {#if deleting.failed}<Problem retry={deleting.again}>{stop.name} wasn’t deleted.</Problem>{/if}
   <p>It goes for everyone who sees this trip, and you can’t bring it back.</p>
+  {#if planner.dayOf(stop)}<p>Notes and photos about it stay in the Journal, on the same day.</p>{/if}
   {#snippet actions()}
     <button type="button" class="soft" onclick={() => (planner.deleting = undefined)}>Keep it</button>
     <button type="submit" class="accent">Delete it</button>

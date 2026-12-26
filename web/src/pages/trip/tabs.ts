@@ -1,6 +1,7 @@
 import type { Component } from "svelte";
 import type { OpenTrip, Trip } from "../../trip.svelte.ts";
 import Bookings from "./Bookings.svelte";
+import Journal from "./Journal.svelte";
 import Plan from "./Plan.svelte";
 
 /** What every tab gets: the Trip as it is now, and what changes it. */
@@ -20,4 +21,5 @@ interface Tab {
 export const tabs: Tab[] = [
   { path: "", label: "Plan", Screen: Plan },
   { path: "bookings", label: "Bookings", Screen: Bookings },
+  { path: "journal", label: "Journal", Screen: Journal },
 ];

@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { APIResponse } from "@playwright/test";
 import { listen } from "./harness/events.ts";
 import { expect, test, type Person } from "./harness/index.ts";
+import { upload as photo } from "./harness/journal.ts";
 
 /** The start of a file of each kind, and something after it. */
 const contents = {
@@ -242,12 +243,20 @@ test("a file that a crash left in a Trip is swept away, and the others stay", as
   const nora = await signIn("Nora");
   const { at, booking } = await booked(nora);
   const file = await add(nora, booking);
+  const { days } = await (await nora.api.get(at)).json();
+  expect((await nora.api.post(`${at}/photos`, { multipart: photo({ day: days[0].id }) })).status()).toBe(201);
+  // A photo is stored in two sizes.
+  expect(await storage.count()).toBe(3);
   await storage.add(at);
-  expect(await storage.count()).toBe(2);
   await trips.kill();
   await trips.start();
-  await expect.poll(storage.count).toBe(1);
+  await expect.poll(storage.count).toBe(3);
   await clock.set(clock.now);
+  expect(await (await nora.api.get(file)).body()).toEqual(pdf);
+  // The one that runs each hour as well.
+  await storage.add(at);
+  await clock.pass(1);
+  await expect.poll(storage.count).toBe(3);
   expect(await (await nora.api.get(file)).body()).toEqual(pdf);
 });
 
@@ -271,6 +280,26 @@ test("a sweep leaves alone what is being uploaded", async ({ signIn, trips, cloc
   more.close();
   expect((await answer).status).toBe(201);
   expect(await files(nora, at)).toMatchObject([{ size: pdf.length + 13 }]);
+});
+
+test("an Editor who is taken off the Trip during an upload adds nothing", async ({ signIn, trips, files: storage }) => {
+  const [nora, june] = [await signIn("Nora"), await signIn("June")];
+  const { at, booking } = await booked(nora);
+  expect((await nora.api.put(`${at}/people/${june.id}`, { data: { role: "editor" } })).status()).toBe(204);
+  const { cookies } = await june.api.storageState();
+  let more!: ReadableStreamDefaultController<Uint8Array>;
+  const answer = fetch(`${trips.url}${booking}/files?name=Late.pdf`, {
+    method: "POST",
+    headers: { origin: trips.url, cookie: cookies.map(({ name, value }) => `${name}=${value}`).join("; ") },
+    body: new ReadableStream({ start: (to) => (more = to).enqueue(new Uint8Array(pdf)) }),
+    duplex: "half",
+  } as RequestInit);
+  await expect.poll(storage.count).toBe(1);
+  expect((await nora.api.delete(`${at}/people/${june.id}`)).status()).toBe(204);
+  more.close();
+  expect((await answer).status).toBe(404);
+  await expect.poll(storage.count).toBe(0);
+  expect(await files(nora, at)).toEqual([]);
 });
 
 test("an upload that breaks off leaves nothing", async ({ signIn, trips, files: storage }) => {
