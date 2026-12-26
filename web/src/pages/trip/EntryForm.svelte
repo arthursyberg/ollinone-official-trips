@@ -22,7 +22,7 @@
     now?: Entry;
     /** Loads the Journal again. */
     load: () => Promise<void>;
-    onclose: () => void;
+    onclose: (saved: boolean) => void;
   }
   let { open, entry, now, load, onclose }: Props = $props();
 
@@ -60,7 +60,7 @@
           await load();
         }
       });
-      if (saved) onclose();
+      if (saved) onclose(true);
     });
 </script>
 
@@ -101,7 +101,7 @@
   {#if photo}<AddressAndTown trip={trip.id} bind:town />{/if}
   {#snippet actions()}
     {#if removed && photo}
-      <button type="button" class="soft" onclick={onclose}>All right</button>
+      <button type="button" class="soft" onclick={() => onclose(false)}>All right</button>
     {:else}
       <button type="submit" class="accent">
         {texts.clashes.length ? "Keep this" : !entry || removed ? "Add it" : "Save"}

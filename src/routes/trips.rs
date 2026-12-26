@@ -63,11 +63,7 @@ struct Listed {
 }
 
 /// Every Trip this User can see, the last one made first.
-async fn list(
-    State(app): State<Arc<App>>,
-    SignedIn(user): SignedIn,
-    zone: Zone,
-) -> Result<Json<Vec<Listed>>, Error> {
+async fn list(State(app): State<Arc<App>>, SignedIn(user): SignedIn, zone: Zone) -> Result<Json<Vec<Listed>>, Error> {
     let mut now = plan::at_one_moment(&app.database).await?;
     let mut trips: Vec<Listed> = sqlx::query_as(
         "SELECT trips.*, role, traveling, (SELECT count(*) FROM days WHERE trip_id = trips.id) AS days

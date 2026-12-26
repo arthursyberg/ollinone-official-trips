@@ -2,7 +2,12 @@
 <script lang="ts">
   import type { AddingPhotos } from "../../adding.svelte.ts";
 
-  let { adding }: { adding: AddingPhotos } = $props();
+  interface Props {
+    adding: AddingPhotos;
+    /** Called once they are picked, to go to where they are shown. */
+    onpicked?: () => void;
+  }
+  let { adding, onpicked }: Props = $props();
 
   let input: HTMLInputElement;
 </script>
@@ -19,5 +24,6 @@
     adding.pick(input.files ?? []);
     // So that the same file can be picked again.
     input.value = "";
+    onpicked?.();
   }}
 />

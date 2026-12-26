@@ -15,16 +15,17 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
 
-  let { address }: { address: string } = $props();
+  /** With `wide`, a square at the end of the row says that it can be tapped, for a street and not a desk. */
+  let { address, wide = false }: { address: string; wide?: boolean } = $props();
 
   const href = $derived(map(address));
   // Android asks which app to use, which a new tab would only be in the way of.
   const target = $derived(href.startsWith("geo:") ? undefined : "_blank");
 </script>
 
-<a {href} {target} rel="noreferrer" referrerpolicy="no-referrer">
+<a class={{ wide }} {href} {target} rel="noreferrer" referrerpolicy="no-referrer">
   <span>{address}</span><span class="spoken">, open in a map</span>
-  <Icon name="out" />
+  <span class="out"><Icon name="out" /></span>
 </a>
 
 <style>
@@ -42,6 +43,28 @@
   span {
     min-width: 0;
     white-space: pre-line;
+  }
+
+  .out {
+    display: grid;
+    flex: none;
+    place-items: center;
+  }
+
+  .wide {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    color: var(--quiet);
+    text-decoration: none;
+  }
+
+  .wide .out {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--round);
+    background: var(--soft);
+    color: var(--deep);
   }
 
   a :global(svg) {
