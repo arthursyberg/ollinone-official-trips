@@ -17,6 +17,7 @@ use crate::{
     hub::Hub,
     live::{self, Live},
     photo::Darkroom,
+    printer::Printer,
     routes,
     sessions::Sessions,
 };
@@ -27,6 +28,7 @@ pub struct App {
     pub clock: Arc<Clock>,
     pub database: PgPool,
     pub darkroom: Darkroom,
+    pub printer: Printer,
     pub being_written: BeingWritten,
     pub hub: Arc<Hub>,
     pub live: Arc<Live>,
@@ -45,6 +47,7 @@ impl App {
         let live = Live::new();
         Ok(Self {
             sessions: Sessions::new(database.clone(), hub.clone(), clock.clone(), live.clone()),
+            printer: Printer::new(&config.fonts),
             config,
             clock,
             database,
@@ -79,6 +82,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(routes::days::routes())
         .merge(routes::deleted::routes())
         .merge(routes::events::routes())
+        .merge(routes::itinerary::routes())
         .merge(routes::journal::routes())
         .merge(routes::map::routes())
         .merge(routes::pages::routes())

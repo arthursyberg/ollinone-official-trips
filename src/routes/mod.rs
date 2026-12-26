@@ -9,6 +9,7 @@ pub mod days;
 pub mod deleted;
 pub mod events;
 pub mod health;
+pub mod itinerary;
 pub mod journal;
 pub mod map;
 pub mod me;

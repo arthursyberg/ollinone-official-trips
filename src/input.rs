@@ -1,5 +1,7 @@
 //! What pages send, checked before anything uses it.
 
+use std::fmt;
+
 use axum::{
     Json,
     extract::{FromRequest, Request},
@@ -105,6 +107,12 @@ impl TimeOfDay {
     const HOW: &str = "%H:%M";
 }
 
+impl fmt::Display for TimeOfDay {
+    fn fmt(&self, to: &mut fmt::Formatter) -> fmt::Result {
+        self.0.format(Self::HOW).fmt(to)
+    }
+}
+
 impl From<TimeOfDay> for NaiveTime {
     fn from(time: TimeOfDay) -> Self {
         time.0
@@ -113,7 +121,7 @@ impl From<TimeOfDay> for NaiveTime {
 
 impl Serialize for TimeOfDay {
     fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
-        to.collect_str(&self.0.format(Self::HOW))
+        to.collect_str(self)
     }
 }
 

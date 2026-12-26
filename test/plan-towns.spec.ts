@@ -200,6 +200,8 @@ test("the About page credits the towns, the map and the fonts", async ({ signIn,
     await expect(page.getByRole("listitem").filter({ hasText: `${font} by` })).toBeVisible();
   await page.locator("summary", { hasText: "of Figtree" }).click();
   await expect(page.getByRole("region", { name: "License of Figtree" })).toContainText("Copyright 2022");
+  await page.locator("summary", { hasText: "of Noto" }).click();
+  await expect(page.getByRole("region", { name: "License of Noto" })).toContainText("SIL OPEN FONT LICENSE");
   await fitsEveryScreen(page);
 });
 

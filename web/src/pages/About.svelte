@@ -35,6 +35,15 @@
       text: () => import("@fontsource/nanum-pen-script/LICENSE?raw"),
     },
   ];
+  /** Those of the itinerary PDF only, which come from fonts/. */
+  const pdfFonts = [
+    {
+      name: "Noto Sans and Noto Emoji",
+      by: "Google, Adobe and the Noto Project Authors",
+      license: "SIL Open Font License 1.1",
+      text: () => import("../../../fonts/licenses/Noto.txt?raw"),
+    },
+  ];
   let opened = $state<Record<string, string>>({});
 </script>
 
@@ -60,9 +69,16 @@
       coastlines, borders, roads, railways, rivers and lakes, which are free for everyone.
     </p>
 
+    <h2>Itinerary PDF</h2>
+    <p>
+      Set with <a href="https://typst.app/open-source/" target="_blank" rel="noreferrer">Typst</a>, licensed under
+      <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noreferrer">Apache License 2.0</a>. It
+      runs inside Trips, on this Hub.
+    </p>
+
     <h2>Fonts</h2>
     <ul class="rows">
-      {#each fonts as { name, by, license, text } (name)}
+      {#each [...fonts, ...pdfFonts] as { name, by, license, text } (name)}
         <li>
           <strong>{name}</strong> by {by}
           <details

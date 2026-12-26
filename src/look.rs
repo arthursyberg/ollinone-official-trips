@@ -29,6 +29,20 @@ impl Colors {
         Self::Mint,
         Self::Lilac,
     ];
+
+    /// Its ground and second color, as in web/src/looks.css.
+    pub fn stripe(self) -> [&'static str; 2] {
+        match self {
+            Self::Coral => ["#f0503c", "#2f7f74"],
+            Self::Lagoon => ["#2fb3a3", "#ff8f7d"],
+            Self::Plum => ["#6b2454", "#f0784f"],
+            Self::Moss => ["#3f7a4b", "#f3b6c0"],
+            Self::Rose => ["#f7a8b4", "#b3263f"],
+            Self::Clay => ["#d9703a", "#7a2b2f"],
+            Self::Mint => ["#a9dcc6", "#e2553f"],
+            Self::Lilac => ["#c5aee0", "#2f6b57"],
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]

@@ -39,6 +39,23 @@ impl Town {
         towns::town(self.0 as u32).map(|town| town.name)
     }
 
+    /// In English.
+    pub fn country(self) -> Option<&'static str> {
+        towns::town(self.0 as u32).map(|town| town.country)
+    }
+
+    /// Whether an address says its name, in English or as it is called there.
+    pub fn is_named_in(self, address: &str) -> bool {
+        let address = address.to_lowercase();
+        towns::town(self.0 as u32).is_some_and(|town| {
+            let names = [Some(town.name), town.local];
+            names
+                .into_iter()
+                .flatten()
+                .any(|name| address.contains(&name.to_lowercase()))
+        })
+    }
+
     /// The name of its time zone, such as `America/New_York`.
     pub fn zone(self) -> Option<&'static str> {
         towns::town(self.0 as u32).map(|town| town.zone)

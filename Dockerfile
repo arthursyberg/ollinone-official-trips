@@ -9,6 +9,8 @@ RUN npm ci
 COPY vite.config.ts ./
 COPY apps apps
 COPY web web
+# The About page shows them.
+COPY fonts/licenses fonts/licenses
 ARG FEATURES=""
 RUN npm run build -- ${FEATURES:+--mode test}
 
@@ -27,9 +29,17 @@ COPY src src
 ARG FEATURES=""
 RUN touch build.rs src/main.rs && cargo build --release --locked --features "$FEATURES"
 
+# With the time of the checkout on them, they would be a new layer in each release.
+FROM alpine:3.24 AS fonts
+COPY fonts /fonts
+RUN find /fonts -exec touch -d @0 {} +
+
 FROM alpine:3.24
+# For the itinerary PDF. A layer that is the same in every release, so that an
+# update doesn't download these 34 MB again: in /app it would have its time.
+COPY --from=fonts /fonts /fonts
 WORKDIR /app
-ENV PORT=8080 TRIPS_PAGES=/app/pages TRIPS_FILES=/var/lib/trips/files
+ENV PORT=8080 TRIPS_PAGES=/app/pages TRIPS_FONTS=/fonts TRIPS_FILES=/var/lib/trips/files
 COPY --from=server /src/target/release/trips ./
 COPY --from=pages /src/web/dist pages
 # The Hub's file storage starts as a copy of this folder, owner included.

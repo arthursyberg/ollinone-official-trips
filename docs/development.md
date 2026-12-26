@@ -18,6 +18,7 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 ## Layout
 
 - `src/`: the server. `app.rs` says which routes need a session, `guard.rs` enforces it, and `routes/` has one module for each group of routes.
+- `fonts/`: the fonts of the itinerary PDF. The pages have theirs from npm.
 - `towns/`: the list of Towns and how one is found, as a crate of its own, so that its slow build runs again only when it changes.
 - `map/`: the map of the world, as one file that the server hands out in tiles.
 - `migrations/`: the database, in SQL. They run at start, before the first answer.
@@ -64,6 +65,8 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 **A photo.** `src/photo.rs` decodes what was uploaded and writes the pixels to new files, so that nothing else in it is kept, and never puts the upload itself in file storage. It takes one at a time, however many arrive. The browser shrinks photos in `web/src/shrink.ts`, reads when and where they were taken in `taken.ts`, and `adding.svelte.ts` sends them. Only the Town that `POST /towns/nearest` answers goes on from there, never the location. `test/photos` has photos with everything in them that must not be kept.
 
 **Something with an address or a Town.** Store `address text` and `town integer`, as `stops` does, and use `Town` and `address()` from `src/town.rs`. In a form, `<AddressAndTown>` asks for both, or without an `address` for the Town only. While its `town` is `undefined`, leave the Town out when saving, and work it out on the server as `src/routes/stops.rs` does. `<AddressLink>` opens an address in a map. Add what you store to `town::of`, whose Towns make a guess prefer what is near them. `towns::nearest(lat, lon)` gives the Town of a place.
+
+**The itinerary PDF.** `src/itinerary.rs` says what is in it, from the `Plan` that the User may see, and `src/itinerary.typ` how that looks. `src/printer.rs` runs Typst, one PDF at a time, which has no way to other files or addresses. What someone typed reaches the template as data only: never build Typst code from it, and never give it to `eval`. Its fonts are in `fonts/`, apart from those of the pages. In a test, `readPdf` from `test/harness/pdf.ts` gives the lines on each page, and fails if something is outside of it. Text in Arabic and Thai can't be read back, so look at such pages: `pdftoppm -png itinerary.pdf page`.
 
 **The time.** Ask `app.clock.now()`, and bind it in queries: never `now()` in SQL, or tests can't move it.
 

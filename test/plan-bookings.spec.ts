@@ -315,7 +315,7 @@ test("a Viewer sees no confirmation number or file until they are a Traveler", a
   const page = await open(june, `${address}/bookings`);
   await expect(card(page, "Chicago to Portland")).toContainText("Chicago time");
   await expect(page.getByText(/QX71LM|Pass|For Nora/)).toHaveCount(0);
-  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("button")).toHaveText(["Itinerary PDF"]);
   await fitsEveryScreen(page);
   await travels(nora, address, june);
   await expect(button(page, "Copy the confirmation number QX71LM")).toBeVisible();

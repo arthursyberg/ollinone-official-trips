@@ -13,6 +13,7 @@
   import { go } from "../../router.svelte.ts";
   import { at } from "../../today.ts";
   import { mayChange } from "../../trip.svelte.ts";
+  import { typed } from "../../typed.svelte.ts";
   import { count, inWords, monthsInWords } from "../../words.ts";
   import AddPhotos from "./AddPhotos.svelte";
   import ChooseLetters from "./ChooseLetters.svelte";
@@ -22,6 +23,11 @@
   let { trip, open, actions }: ScreenProps = $props();
 
   const over = $derived(at(trip).phase === "after");
+  /** Whoever changes the dates meanwhile takes nobody off what they are typing here. */
+  let shown = $state(false);
+  $effect.pre(() => {
+    if (over || !typed.any) shown = over;
+  });
   const towns = $derived(trip.route.towns.map(({ town }) => town.name));
 
   /** Such as `Six days in September with Nora and Theo`. */
@@ -29,9 +35,10 @@
     const names = (trip.travelers ?? []).map(({ username }) => username);
     // To who went alone, their own name says nothing.
     const alone = names.length === 1 && names[0] === me.username;
+    const [first, last] = [trip.days[0]?.date, trip.days.at(-1)?.date];
     return [
       count(trip.days.length, "day"),
-      monthsInWords(trip.days[0]!.date!, trip.days.at(-1)!.date!),
+      first && last ? monthsInWords(first, last) : "",
       names.length && !alone ? `with ${inWords(names)}` : "",
     ]
       .filter(Boolean)
@@ -41,7 +48,7 @@
   let entries = $state<ReturnType<typeof Entries>>();
 </script>
 
-{#if over}
+{#if shown}
   <div class="keepsake">
     <div class="journey">
       <h2>{summary}</h2>

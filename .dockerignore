@@ -6,6 +6,7 @@
 !towns
 !map
 !migrations
+!fonts
 !package.json
 !package-lock.json
 !vite.config.ts

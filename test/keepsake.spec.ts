@@ -181,7 +181,7 @@ test("everything can still be changed, by whoever may, and a Viewer only looks",
   const viewer = await open(vera, maine.page);
   await expect(viewer.getByText("Eleven lighthouses")).toBeVisible();
   await expect(viewer.getByRole("heading", { name: "Four days in September", exact: true })).toBeVisible();
-  await expect(viewer.getByRole("main").getByRole("button")).toHaveText([/Open large/]);
+  await expect(viewer.getByRole("main").getByRole("button")).toHaveText([/Open large/, "Itinerary PDF"]);
 
   const page = await open(nora, maine.page);
   await button(page, "Add a note").click();
@@ -189,6 +189,9 @@ test("everything can still be changed, by whoever may, and a Viewer only looks",
   await button(dialog(page), "Add it").click();
   await expect(day(page, 1)).toContainText("Two were water towers");
   await expect(viewer.getByText("Two were water towers")).toBeVisible();
+  await button(viewer, "Itinerary PDF").click();
+  await expect(dialog(viewer).getByRole("heading", { name: "Itinerary PDF" })).toBeVisible();
+  await viewer.keyboard.press("Escape");
   await button(page, "Change the look").click();
   await dialog(page).getByRole("radio", { name: "Plum" }).check({ force: true });
   await button(dialog(page), "Use this look").click();
@@ -201,6 +204,27 @@ test("everything can still be changed, by whoever may, and a Viewer only looks",
     .getByLabel("Photos", { exact: true })
     .setInputFiles({ name: "Harbor.jpg", mimeType: "image/jpeg", buffer: photo("plain.jpg") });
   await expect(page).toHaveURL(`${maine.page}/journal`);
+});
+
+test("a note being written on the Keepsake stays when the Trip turns out not to be over", async ({
+  signIn,
+  open,
+  clock,
+}) => {
+  const nora = await signIn("Nora");
+  const maine = await Maine.start(nora);
+  await clock.set("2026-10-01T12:00:00Z");
+  const page = await open(nora, maine.page);
+  await button(page, "Add a note").click();
+  await dialog(page).getByLabel("Note").fill("Eleven lighthouses");
+  // On another device.
+  await nora.api.put(`${maine.at}/start`, { data: { startsOn: null } });
+  await expect(title(page)).toHaveAccessibleName("Maine");
+  await expect(dialog(page).getByLabel("Note")).toHaveValue("Eleven lighthouses");
+  await button(dialog(page), "Add it").click();
+  await expect(dialog(page)).toBeHidden();
+  expect(await maine.journal(nora)).toMatchObject([{ text: "Eleven lighthouses" }]);
+  await expect(page.getByText("This trip isn’t over yet")).toBeVisible();
 });
 
 test("the Owner moves someone else's entry to another Day, with the keyboard alone", async ({ signIn, open }) => {

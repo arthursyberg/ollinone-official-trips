@@ -78,6 +78,7 @@ const routes: Record<string, Row> = {
   "POST /api/trips": signedIn(201, { name: "Bath" }),
   "GET /api/trips/{trip}": toSee(200),
   "GET /api/trips/{trip}/events": toSee(200),
+  "GET /api/trips/{trip}/itinerary.pdf": toSee(200),
   "PATCH /api/trips/{trip}": toChange(204, { name: { was: "Maine", now: "Japan" } }),
   "DELETE /api/trips/{trip}": toShare(204),
   "GET /api/recently-deleted": signedIn(200),
