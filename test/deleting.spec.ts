@@ -1,12 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Person } from "./harness/index.ts";
 
-/** Makes a Trip and gives its address. */
-async function make(person: Person, name = "Maine"): Promise<string> {
-  const response = await person.api.post("/api/trips", { data: { name, days: 3, startsOn: "2026-09-12" } });
-  expect(response.status()).toBe(201);
-  return `/api/trips/${(await response.json()).id}`;
-}
 async function share(owner: Person, trip: string, user: Person, role: "editor" | "viewer") {
   expect((await owner.api.put(`${trip}/people/${user.id}`, { data: { role } })).status()).toBe(204);
 }
@@ -23,11 +17,12 @@ const deleted = (person: Person) => names(person, "/api/recently-deleted");
 
 test("a deleted Trip disappears for everyone at once, and only its Owner sees it in Recently deleted", async ({
   signIn,
+  fullTrip,
   clock,
 }) => {
   const [ana, ben, cleo] = [await signIn("ana"), await signIn("ben"), await signIn("cleo")];
-  const [maine, tokyo] = [await make(ana), await make(ana, "Tokyo")];
-  await make(ana, "Kenya");
+  const [maine, tokyo] = [await fullTrip(ana), await fullTrip(ana, "Tokyo")];
+  await fullTrip(ana, "Kenya");
   await share(ana, maine, ben, "editor");
   expect((await ana.api.put(`${maine}/everyone`, { data: { everyone: true } })).status()).toBe(204);
   expect(await deleted(ana)).toEqual([]);
@@ -52,10 +47,10 @@ test("a deleted Trip disappears for everyone at once, and only its Owner sees it
   expect((await ana.api.delete(maine)).status()).toBe(404);
 });
 
-test("bringing a Trip back restores everything about it, its sharing too", async ({ signIn, clock }) => {
+test("bringing a Trip back restores everything about it, its sharing too", async ({ signIn, fullTrip, clock }) => {
   const people = [await signIn("ana"), await signIn("ben"), await signIn("cleo"), await signIn("dan")] as const;
   const [ana, ben, cleo] = people;
-  const trip = await make(ana);
+  const trip = await fullTrip(ana);
   await share(ana, trip, ben, "editor");
   await share(ana, trip, cleo, "viewer");
   expect((await ana.api.put(`${trip}/everyone`, { data: { everyone: true } })).status()).toBe(204);
@@ -80,21 +75,26 @@ test("bringing a Trip back restores everything about it, its sharing too", async
 
 const day = 24 * 60;
 
-test("30 days after it was deleted, a Trip and its files are gone for good", async ({ signIn, clock, files }) => {
+test("30 days after it was deleted, a Trip and its files are gone for good", async ({
+  signIn,
+  fullTrip,
+  clock,
+  files,
+}) => {
   const [ana, ben] = [await signIn("ana"), await signIn("ben")];
-  const [maine, tokyo] = [await make(ana), await make(ana, "Tokyo")];
+  const [maine, tokyo] = [await fullTrip(ana), await fullTrip(ana, "Tokyo")];
   await share(ana, maine, ben, "editor");
-  await files.add(maine);
-  await files.add(tokyo);
+  const all = await files.count();
+  expect(all).toBeGreaterThan(0);
   await remove(ana, maine);
   await clock.pass(30 * day - 1);
   expect(await deleted(ana)).toEqual(["Maine"]);
-  expect(await files.count()).toBe(2);
+  expect(await files.count()).toBe(all);
 
   await clock.pass(1);
   expect(await deleted(ana)).toEqual([]);
   expect(await bringBack(ana, maine)).toBe(404);
-  await expect.poll(files.count).toBe(1);
+  await expect.poll(files.count).toBe(all / 2);
   // It isn't only out of sight, or it would be back now.
   await clock.pass(-day);
   expect(await deleted(ana)).toEqual([]);
@@ -105,17 +105,19 @@ test("30 days after it was deleted, a Trip and its files are gone for good", asy
 
 test("files that a crash left without their Trip are gone after the next start", async ({
   signIn,
+  fullTrip,
   trips,
   clock,
   files,
 }) => {
   const ana = await signIn("ana");
-  await files.add(await make(ana));
+  await fullTrip(ana);
+  const count = await files.count();
   await files.add(`/api/trips/${randomUUID()}`);
-  expect(await files.count()).toBe(2);
+  expect(await files.count()).toBe(count + 1);
   await trips.stop();
   await trips.start();
-  await expect.poll(files.count).toBe(1);
+  await expect.poll(files.count).toBe(count);
   await clock.set(clock.now);
   expect(await listed(ana)).toEqual(["Maine"]);
 });

@@ -1,11 +1,5 @@
 import { expect, test, type Person } from "./harness/index.ts";
 
-/** Makes a Trip and gives its address. */
-async function make(person: Person, name = "Maine"): Promise<string> {
-  const response = await person.api.post("/api/trips", { data: { name, days: 3, startsOn: "2026-09-12" } });
-  expect(response.status()).toBe(201);
-  return `/api/trips/${(await response.json()).id}`;
-}
 async function share(owner: Person, trip: string, user: Person, role: "editor" | "viewer") {
   expect((await owner.api.put(`${trip}/people/${user.id}`, { data: { role } })).status()).toBe(204);
 }
@@ -29,28 +23,29 @@ const people = async (person: Person, trip: string): Promise<string[]> =>
 
 test("User Deletion erases a User's private and recently deleted Trips with their files, and keeps the shared ones", async ({
   signIn,
+  fullTrip,
   hub,
   files,
 }) => {
   const [ana, ben] = [await signIn("ana"), await signIn("ben")];
   const [secret, once, shared, deleted] = [
-    await make(ana, "Surprise"),
-    await make(ana, "No longer shared"),
-    await make(ana, "Maine"),
-    await make(ana, "Deleted"),
+    await fullTrip(ana, "Surprise"),
+    await fullTrip(ana, "No longer shared"),
+    await fullTrip(ana, "Maine"),
+    await fullTrip(ana, "Deleted"),
   ];
-  const bens = await make(ben, "Tokyo");
+  await fullTrip(ben, "Tokyo");
   for (const trip of [once, shared, deleted]) await share(ana, trip, ben, "editor");
   await shareWithEveryone(ana, deleted);
-  for (const trip of [secret, once, shared, deleted, bens]) await files.add(trip);
+  const all = await files.count();
   expect((await ana.api.delete(`${once}/people/${ben.id}`)).status()).toBe(204);
   expect((await ana.api.delete(deleted)).status()).toBe(204);
 
   expect(await hub.sendNotice({ subject: ana.id })).toBe(204);
   // At once, as the Hub now tells the Admin that they are erased.
-  expect(await files.count()).toBe(2);
+  expect(await files.count()).toBe((all / 5) * 2);
   expect(await listed(ben)).toEqual(["Tokyo: owner", "Maine: owner"]);
-  expect((await (await ben.api.get(shared)).json()).days).toHaveLength(3);
+  expect((await (await ben.api.get(shared)).json()).days[1].items).toMatchObject([{ name: "Lighthouse" }]);
   // What isn't theirs any more stays gone, also from Recently deleted.
   expect(await (await ben.api.get("/api/recently-deleted")).json()).toEqual([]);
 
@@ -60,9 +55,9 @@ test("User Deletion erases a User's private and recently deleted Trips with thei
   expect(await (await again.api.get("/api/recently-deleted")).json()).toEqual([]);
 });
 
-test("a shared Trip passes to whoever has been its Editor the longest", async ({ signIn, clock, hub }) => {
+test("a shared Trip passes to whoever has been its Editor the longest", async ({ signIn, fullTrip, clock, hub }) => {
   const [ana, ben, cleo, dan] = [await signIn("ana"), await signIn("ben"), await signIn("cleo"), await signIn("dan")];
-  const trip = await make(ana);
+  const trip = await fullTrip(ana);
   await share(ana, trip, ben, "viewer");
   await clock.pass(1);
   await share(ana, trip, dan, "editor");
@@ -87,9 +82,14 @@ test("a shared Trip passes to whoever has been its Editor the longest", async ({
   expect(await people(ben, trip)).toEqual(["ben: owner", "cleo: viewer"]);
 });
 
-test("without an Editor, a shared Trip passes to its longest-standing Viewer", async ({ signIn, clock, hub }) => {
+test("without an Editor, a shared Trip passes to its longest-standing Viewer", async ({
+  signIn,
+  fullTrip,
+  clock,
+  hub,
+}) => {
   const [ana, ben, cleo, dan] = [await signIn("ana"), await signIn("ben"), await signIn("cleo"), await signIn("dan")];
-  const trip = await make(ana);
+  const trip = await fullTrip(ana);
   await shareWithEveryone(ana, trip);
   await share(ana, trip, dan, "viewer");
   await clock.pass(1);
@@ -102,6 +102,7 @@ test("without an Editor, a shared Trip passes to its longest-standing Viewer", a
 
 test("a Trip shared only with everyone passes to who first opened Trips, and without anyone is erased", async ({
   signIn,
+  fullTrip,
   clock,
   hub,
   files,
@@ -111,21 +112,22 @@ test("a Trip shared only with everyone passes to who first opened Trips, and wit
   const ana = await signIn("ana");
   await clock.pass(1);
   const ben = await signIn("ben");
-  const trip = await make(ana);
-  await files.add(trip);
+  const trip = await fullTrip(ana);
+  const count = await files.count();
+  expect(count).toBeGreaterThan(0);
   await shareWithEveryone(ana, trip);
   expect(await hub.sendNotice({ subject: ana.id })).toBe(204);
   expect(await people(cleo, trip)).toEqual(["cleo: owner", "ben: viewer"]);
   expect(await hub.sendNotice({ subject: cleo.id })).toBe(204);
   expect(await listed(ben)).toEqual(["Maine: owner"]);
-  expect(await files.count()).toBe(1);
+  expect(await files.count()).toBe(count);
   expect(await hub.sendNotice({ subject: ben.id })).toBe(204);
   expect(await files.count()).toBe(0);
 });
 
-test("nothing Trips tells anyone names a deleted User any more", async ({ signIn, hub }) => {
+test("nothing Trips tells anyone names a deleted User any more", async ({ signIn, fullTrip, hub }) => {
   const [ana, ben] = [await signIn("ana-of-the-hub"), await signIn("ben")];
-  const [anas, bens] = [await make(ana, "Maine"), await make(ben, "Tokyo")];
+  const [anas, bens] = [await fullTrip(ana, "Maine"), await fullTrip(ben, "Tokyo")];
   await share(ana, anas, ben, "editor");
   await share(ben, bens, ana, "editor");
   await travels(ben, bens, ana);
@@ -148,16 +150,17 @@ test("nothing Trips tells anyone names a deleted User any more", async ({ signIn
 for (const after of [0, 3, 10, 30]) {
   test(`Trips killed ${after} ms into a User Deletion has done all of it or nothing, and the next notice does the rest`, async ({
     signIn,
+    fullTrip,
     hub,
     trips,
     clock,
     files,
   }) => {
     const [ana, ben] = [await signIn("ana"), await signIn("ben")];
-    const secrets = await Promise.all(Array.from({ length: 40 }, () => make(ana, "Surprise")));
-    const shared = await Promise.all(Array.from({ length: 40 }, () => make(ana)));
+    await Promise.all(Array.from({ length: 40 }, () => fullTrip(ana, "Surprise")));
+    const shared = await Promise.all(Array.from({ length: 40 }, () => fullTrip(ana)));
     await Promise.all(shared.map((trip) => share(ana, trip, ben, "editor")));
-    await Promise.all([...secrets, ...shared].map((trip) => files.add(trip)));
+    const all = await files.count();
 
     const notice = hub.sendNotice({ subject: ana.id }).catch(() => "no answer");
     await new Promise((resolve) => setTimeout(resolve, after));
@@ -171,15 +174,15 @@ for (const after of [0, 3, 10, 30]) {
     expect(await listed(ben)).toEqual(shared.map(() => (erased ? "Maine: owner" : "Maine: editor")));
     if (!erased) expect(await listed(ana)).toHaveLength(80);
     // The start erases the files that the crash left.
-    await expect.poll(files.count).toBe(erased ? 40 : 80);
+    await expect.poll(files.count).toBe(erased ? all / 2 : all);
 
     expect(await hub.sendNotice({ subject: ana.id })).toBe(204);
     expect(await listed(ben)).toEqual(shared.map(() => "Maine: owner"));
-    expect(await files.count()).toBe(40);
+    expect(await files.count()).toBe(all / 2);
   });
 }
 
-test("a Trip outlives two Users deleted at the same time", async ({ signIn, hub }) => {
+test("a Trip outlives two Users deleted at the same time", async ({ signIn, fullTrip, hub }) => {
   const cleo = await signIn("cleo");
   for (let round = 0; round < 5; round++) {
     const [ana, ben] = [await signIn("ana"), await signIn("ben")];
@@ -187,7 +190,7 @@ test("a Trip outlives two Users deleted at the same time", async ({ signIn, hub 
       [ana, ben],
       [ben, ana],
     ] as const) {
-      const trip = await make(owner);
+      const trip = await fullTrip(owner);
       await share(owner, trip, other, "editor");
       await share(owner, trip, cleo, "viewer");
     }

@@ -12,6 +12,7 @@ mod guard;
 mod hub;
 mod input;
 mod look;
+mod order;
 mod routes;
 mod sessions;
 mod users;

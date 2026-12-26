@@ -4,7 +4,11 @@ use axum::{
     Json,
     extract::{FromRequest, Request},
 };
-use serde::de::DeserializeOwned;
+use chrono::NaiveTime;
+use serde::{
+    Deserialize, Deserializer, Serialize, Serializer,
+    de::{DeserializeOwned, Error as _},
+};
 
 use crate::error::Error;
 
@@ -31,4 +35,44 @@ pub fn line(text: &str, longest: usize) -> Result<String, Error> {
         return Err(Error::Invalid);
     }
     Ok(text.to_owned())
+}
+
+/// A text of any number of lines, or none, without the space around it.
+pub fn text(text: &str, longest: usize) -> Result<String, Error> {
+    let text = text.trim().replace("\r\n", "\n");
+    if text.chars().count() > longest || text.contains(|c: char| c.is_control() && c != '\n' && c != '\t') {
+        return Err(Error::Invalid);
+    }
+    Ok(text)
+}
+
+/// For a part of a change that may be left out, with
+/// `#[serde(default, deserialize_with = "given")]` on an `Option`. A `null`
+/// that is there has to fit `T`, and isn't taken for one that isn't.
+pub fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(from: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(from).map(Some)
+}
+
+/// A time as the clocks there show it, which pages write as `09:30`.
+#[derive(Clone, Copy, PartialEq, PartialOrd, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct TimeOfDay(NaiveTime);
+
+impl TimeOfDay {
+    const HOW: &str = "%H:%M";
+}
+
+impl Serialize for TimeOfDay {
+    fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.collect_str(&self.0.format(Self::HOW))
+    }
+}
+
+impl<'de> Deserialize<'de> for TimeOfDay {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let time = String::deserialize(from)?;
+        NaiveTime::parse_from_str(&time, Self::HOW)
+            .map(Self)
+            .map_err(D::Error::custom)
+    }
 }
