@@ -11,6 +11,18 @@ export const screens = {
   "4K television": { width: 3840, height: 2160 },
 };
 
+/**
+ * Waits until nothing on the page moves or fades any more. Halfway through a fade,
+ * the colors are ones that nobody gets to read. What moves forever isn't waited for.
+ */
+export async function settled(page: Page) {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(({ playState, effect }) => playState !== "running" || effect?.getComputedTiming().endTime === Infinity),
+  );
+}
+
 /** Checks what every page must do on every screen: not scroll sideways, and pass the accessibility checks. */
 export async function fitsEveryScreen(page: Page) {
   for (const [name, size] of Object.entries(screens)) {
@@ -20,6 +32,7 @@ export async function fitsEveryScreen(page: Page) {
       screen: document.documentElement.clientWidth,
     }));
     expect(content, `the page's width on a ${name}`).toBeLessThanOrEqual(screen);
+    await settled(page);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations, `accessibility on a ${name}`).toEqual([]);
   }

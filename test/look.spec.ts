@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./harness/index.ts";
 import { fontsOf, pictureOf } from "./harness/pictures.ts";
+import { settled } from "./harness/screens.ts";
 
 /** Ground, second and shape of each color set, from the spec's table. */
 const sets: Record<string, [ground: string, second: string, shape: string]> = {
@@ -70,6 +71,7 @@ for (const set of Object.keys(sets)) {
 async function expectContrast(page: Page) {
   const axe = new AxeBuilder({ page }).options({ runOnly: ["color-contrast"] });
   // The lettering is a picture. Its light edge and dark block set it off from anything.
+  await settled(page);
   const { violations, incomplete, passes } = await axe.exclude("h1 svg").exclude(".greetings svg").analyze();
   expect(violations.flatMap(({ nodes }) => nodes.map(({ failureSummary }) => failureSummary))).toEqual([]);
   // What axe couldn't work out would otherwise pass unseen.

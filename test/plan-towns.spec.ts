@@ -201,3 +201,29 @@ test("the About page credits the towns, the map and the fonts", async ({ signIn,
   await expect(page.getByRole("region", { name: "License of Figtree" })).toContainText("Copyright 2022");
   await fitsEveryScreen(page);
 });
+
+test("whoever keeps someone else's address keeps its Town too", async ({ signIn, open }) => {
+  const ana = await signIn("ana");
+  const address = await make(ana, { name: "Inn", address: INN });
+  const page = await open(ana, address);
+  const change = async (was: string, now: string) => {
+    const [{ id }] = (await (await ana.api.get(`/api${address}`)).json()).ideas;
+    const answer = await ana.api.patch(`/api${address}/stops/${id}`, { data: { address: { was, now } } });
+    expect(answer.status()).toBe(204);
+  };
+  const form = page.getByRole("dialog");
+  const theirs = "Place d'Armes, 78000 Versailles";
+
+  await button(page, "Edit Inn").click();
+  await form.getByLabel("Address").fill("Piazzale degli Uffizi 6, 50122 Firenze FI");
+  await expect(form.getByRole("status").filter({ hasText: "Town:" })).toContainText("Florence");
+  await change(INN, theirs);
+  await expect(row(page, "Inn")).toContainText("Versailles");
+  await button(form, "Save").click();
+  await expect(form.getByRole("group", { name: "Address" })).toContainText(theirs);
+  await form.getByRole("radio", { name: "Theirs" }).check();
+  await button(form, "Keep this").click();
+  await expect(form).toBeHidden();
+  await expect(row(page, "Inn").getByText("Versailles", { exact: true })).toBeVisible();
+  await expect(row(page, "Inn").getByRole("link", { name: theirs })).toBeVisible();
+});

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
+import { listen } from "./harness/events.ts";
 import { expect, test } from "./harness/index.ts";
 
 type Role = "editor" | "viewer";
@@ -67,6 +68,7 @@ const routes: Record<string, Row> = {
   "GET /api/trips": signedIn(200),
   "POST /api/trips": signedIn(201, { name: "Bath" }),
   "GET /api/trips/{trip}": toSee(200),
+  "GET /api/trips/{trip}/events": toSee(200),
   "DELETE /api/trips/{trip}": toShare(204),
   "GET /api/recently-deleted": signedIn(200),
   "POST /api/recently-deleted/{trip}/restore": toBringBack(204),
@@ -80,7 +82,7 @@ const routes: Record<string, Row> = {
   "PUT /api/trips/{trip}/everyone": toShare(204, { everyone: true }),
   "PUT /api/trips/{trip}/travelers/{user}": toChange(204, { traveling: true }),
   "POST /api/trips/{trip}/stops": toChange(201, { day: null, name: "Lunch" }),
-  "PATCH /api/trips/{trip}/stops/{stop}": toChange(204, { name: "Lunch" }),
+  "PATCH /api/trips/{trip}/stops/{stop}": toChange(204, { name: { was: "Lighthouse", now: "Lunch" } }),
   "PUT /api/trips/{trip}/stops/{stop}/place": toChange(204, { day: null, before: null }),
   "POST /api/trips/{trip}/towns/guess": toChange(200, { address: "45 Main St, Stonington, ME 04681" }),
   "POST /api/trips/{trip}/towns/search": toChange(200, { name: "Stonington" }),
@@ -119,7 +121,7 @@ async function prepare(owner: APIRequestContext, june: string) {
 
 for (const [route, { body, ...statuses }] of Object.entries({ ...routes, ...open })) {
   const [method, path] = route.split(" ") as [string, string];
-  test(`who gets what from ${route}`, async ({ stranger, signIn }) => {
+  test(`who gets what from ${route}`, async ({ stranger, signIn, trips }) => {
     const [owner, june] = [(await signIn("nora")).api, await signIn("june")];
     for (const [person, become] of Object.entries(people)) {
       const { trip, share, ids } = await prepare(owner, june.id);
@@ -137,8 +139,16 @@ for (const [route, { body, ...statuses }] of Object.entries({ ...routes, ...open
         const real = path.replace("{trip}", trip).replace(/{\w+}/g, (name) => ids[name]!);
         return api.fetch(real, { method, data: body, maxRedirects: 0 });
       };
+      const expected = statuses[person as Person];
+      if (path.endsWith("/events") && expected === 200) {
+        // Its answer goes on for as long as the page is open.
+        const stream = await listen({ api }, trips.url + path.replace("{trip}", trip));
+        stream.close();
+        expect(stream.status, person).toBe(200);
+        continue;
+      }
       const response = await ask(trip, body);
-      expect(response.status(), person).toBe(statuses[person as Person]);
+      expect(response.status(), person).toBe(expected);
       if (response.status() === 401 && path.startsWith("/api/")) {
         expect(await response.json(), person).toEqual({ error: "signed_out" });
       }

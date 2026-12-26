@@ -4,18 +4,24 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { typed as unsaved } from "../typed.svelte.ts";
   import Icon from "./Icon.svelte";
+  import Problem from "./Problem.svelte";
 
   interface Props {
     title: string;
     open: boolean;
     /** Called when Enter or a button of type `submit` sends the form. */
     onsubmit?: () => void;
+    /** Whether something is typed that isn't saved. The page then stays as long as the dialog does. */
+    typed?: boolean;
     children: Snippet;
     /** The buttons at the bottom, the one that matters most last. Each needs its `type`. */
     actions?: Snippet;
   }
-  let { title, open = $bindable(), onsubmit, children, actions }: Props = $props();
+  let { title, open = $bindable(), onsubmit, typed = false, children, actions }: Props = $props();
+
+  unsaved.hold(() => open && typed);
 
   const id = $props.id();
   let dialog = $state<HTMLDialogElement>();
@@ -44,7 +50,15 @@
         onsubmit?.();
       }}
     >
-      <div class="body">{@render children()}</div>
+      <div class="body">
+        {#if typed && unsaved.signedOut}
+          <Problem>
+            You’re signed out of Trips, so this can’t be saved. What you typed is still here:
+            <a href="/auth/sign-in" target="_blank">sign in in another tab</a>, then come back and save it.
+          </Problem>
+        {/if}
+        {@render children()}
+      </div>
       {#if actions}<div class="actions">{@render actions()}</div>{/if}
     </form>
   </dialog>

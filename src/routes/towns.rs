@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use axum::{Json, Router, extract::State, routing::post};
+use axum::{Extension, Json, Router, extract::State, routing::post};
 use serde::Deserialize;
 
-use crate::{access::ToChange, app::App, error::Error, input::Body, town};
+use crate::{access::ToChange, app::App, error::Error, input::Body, live::OnlyAsked, town};
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
@@ -24,9 +24,10 @@ async fn guess(
     ToChange(trip): ToChange,
     State(app): State<Arc<App>>,
     Body(Written { address }): Body<Written>,
-) -> Result<Json<towns::Guess>, Error> {
+) -> Result<(Extension<OnlyAsked>, Json<towns::Guess>), Error> {
     let address = town::address(&address)?;
-    Ok(Json(town::guess(&app.database, trip, &address).await?))
+    let guess = town::guess(&app.database, trip, &address).await?;
+    Ok((Extension(OnlyAsked), Json(guess)))
 }
 
 #[derive(Deserialize)]
@@ -39,7 +40,8 @@ async fn search(
     ToChange(trip): ToChange,
     State(app): State<Arc<App>>,
     Body(Named { name }): Body<Named>,
-) -> Result<Json<Vec<towns::Town>>, Error> {
+) -> Result<(Extension<OnlyAsked>, Json<Vec<towns::Town>>), Error> {
     let name = town::address(&name)?;
-    Ok(Json(towns::named(&name, &town::of(&app.database, trip).await?)))
+    let towns = towns::named(&name, &town::of(&app.database, trip).await?);
+    Ok((Extension(OnlyAsked), Json(towns)))
 }

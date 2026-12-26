@@ -42,7 +42,10 @@ async fn notice(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) ->
         let Some(subject) = notice.subject else {
             return Ok(StatusCode::BAD_REQUEST);
         };
-        erasing::user(&app, &subject).await?;
+        let erased = erasing::user(&app, &subject).await;
+        // Also if it failed: the Trips may be passed on, and only files left.
+        app.live.anything_changed();
+        erased?;
         tracing::info!("erased a User the Hub deleted");
     }
     // Confirms a kind that Trips doesn't know too, or the Hub would keep sending it.

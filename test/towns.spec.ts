@@ -121,17 +121,22 @@ test("changing an address works out its Town again, unless one is picked", async
     return [address, town?.name];
   };
   const [bath] = await trip.search("Bath, Maine");
-  expect(await change({ note: "Ask for a room at the back" })).toEqual([
+  expect(await change({ note: { was: "", now: "Ask for a room at the back" } })).toEqual([
     "45 Main St, Stonington, ME 04681",
     "Stonington",
   ]);
-  expect(await change({ address: "Place d'Armes, 78000 Versailles" })).toEqual([
-    "Place d'Armes, 78000 Versailles",
-    "Versailles",
-  ]);
-  expect(await change({ address: "1 Front St", town: bath!.id })).toEqual(["1 Front St", "Bath"]);
+  expect(
+    await change({ address: { was: "45 Main St, Stonington, ME 04681", now: "Place d'Armes, 78000 Versailles" } }),
+  ).toEqual(["Place d'Armes, 78000 Versailles", "Versailles"]);
+  expect(
+    await change({ address: { was: "Place d'Armes, 78000 Versailles", now: "1 Front St" }, town: bath!.id }),
+  ).toEqual(["1 Front St", "Bath"]);
   expect(await change({ town: null })).toEqual(["1 Front St", undefined]);
-  expect(await change({ address: "", town: bath!.id })).toEqual(["", "Bath"]);
+  expect(await change({ address: { was: "1 Front St", now: "" }, town: bath!.id })).toEqual(["", "Bath"]);
+  // Someone else changed it meanwhile, so neither it nor its Town is overwritten.
+  const late = { address: { was: "1 Front St", now: "Place d'Armes, 78000 Versailles" } };
+  expect((await ana.api.patch(`${trip.at}/stops/${stop}`, { data: late })).status()).toBe(409);
+  expect(await change({})).toEqual(["", "Bath"]);
 });
 
 test("what makes no sense as an address or Town is refused", async ({ signIn }) => {

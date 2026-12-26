@@ -20,4 +20,6 @@ struct Time {
 
 async fn set(State(app): State<Arc<App>>, Json(time): Json<Time>) {
     app.clock.set(time.now);
+    // They would notice at their next beat, which is too long for a test.
+    app.live.check_listeners();
 }

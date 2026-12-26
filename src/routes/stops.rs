@@ -18,7 +18,7 @@ use crate::{
     access::{ToChange, id_in_path},
     app::App,
     error::Error,
-    input::{self, Body, TimeOfDay, given},
+    input::{self, Body, Rewrite, TimeOfDay, given},
     order::{self, Place},
     routes::days,
     town::{self, Town},
@@ -122,17 +122,17 @@ async fn add(
 #[derive(Deserialize)]
 struct Changed {
     #[serde(default, deserialize_with = "given")]
-    name: Option<String>,
+    name: Option<Rewrite>,
     /// `null` for a Stop without a time.
     #[serde(default, deserialize_with = "given")]
     time: Option<Option<TimeOfDay>>,
     #[serde(default, deserialize_with = "given")]
-    address: Option<String>,
+    address: Option<Rewrite>,
     /// `null` for none. If only the address changes, Trips works it out from that.
     #[serde(default, deserialize_with = "given")]
     town: Option<Option<Town>>,
     #[serde(default, deserialize_with = "given")]
-    note: Option<String>,
+    note: Option<Rewrite>,
     #[serde(default, deserialize_with = "given")]
     skipped: Option<bool>,
 }
@@ -143,21 +143,29 @@ async fn change(
     State(app): State<Arc<App>>,
     Body(new): Body<Changed>,
 ) -> Result<StatusCode, Error> {
-    let name = new.name.map(|name| input::line(&name, LONGEST_NAME)).transpose()?;
-    let note = new.note.map(|note| input::text(&note, LONGEST_NOTE)).transpose()?;
-    let address = new.address.map(|address| town::address(&address)).transpose()?;
-    let town = match (new.town, &address) {
-        (None, Some(address)) => Some(town::guess(&app.database, trip, address).await?.town.map(Town::from)),
+    let town = match (new.town, &new.address) {
+        (None, Some(address)) => {
+            let address = town::address(address.now())?;
+            Some(town::guess(&app.database, trip, &address).await?.town.map(Town::from))
+        }
         (picked, _) => picked,
     };
     let mut changes = app.database.begin().await?;
     days::lock(&mut changes, trip).await?;
-    let day: Option<Uuid> = sqlx::query_scalar("SELECT day_id FROM stops WHERE id = $1 AND trip_id = $2")
-        .bind(stop)
-        .bind(trip)
-        .fetch_optional(&mut *changes)
-        .await?
-        .ok_or(Error::NotFound)?;
+    let (day, name, address, note): (Option<Uuid>, String, String, String) =
+        sqlx::query_as("SELECT day_id, name, address, note FROM stops WHERE id = $1 AND trip_id = $2")
+            .bind(stop)
+            .bind(trip)
+            .fetch_optional(&mut *changes)
+            .await?
+            .ok_or(Error::NotFound)?;
+    let name = new
+        .name
+        .map(|new| new.over(&name, |text| input::line(text, LONGEST_NAME)));
+    let address = new.address.map(|new| new.over(&address, town::address));
+    let note = new
+        .note
+        .map(|new| new.over(&note, |text| input::text(text, LONGEST_NOTE)));
     if day.is_none() && new.skipped == Some(true) {
         return Err(Error::Conflict("no_day"));
     }
@@ -168,12 +176,12 @@ async fn change(
          WHERE id = $1",
     )
     .bind(stop)
-    .bind(name)
+    .bind(name.transpose()?)
     .bind(new.time.is_some())
     .bind(new.time.flatten())
-    .bind(note)
+    .bind(note.transpose()?)
     .bind(new.skipped)
-    .bind(address)
+    .bind(address.transpose()?)
     .bind(town.is_some())
     .bind(town.flatten())
     .execute(&mut *changes)

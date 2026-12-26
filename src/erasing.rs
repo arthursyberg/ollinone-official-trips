@@ -82,6 +82,7 @@ async fn old_trips(app: &App) -> anyhow::Result<()> {
         .await?
         .rows_affected();
     if erased > 0 {
+        app.live.anything_changed();
         tracing::info!("erased {erased} Trips deleted 30 days ago");
     }
     files::sweep(app).await

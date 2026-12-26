@@ -2,10 +2,13 @@
 <script lang="ts">
   import { Attempt } from "../../attempt.svelte.ts";
   import AddressAndTown from "../../parts/AddressAndTown.svelte";
+  import BothVersions from "../../parts/BothVersions.svelte";
   import Dialog from "../../parts/Dialog.svelte";
   import Field from "../../parts/Field.svelte";
   import Problem from "../../parts/Problem.svelte";
+  import { Texts } from "../../texts.svelte.ts";
   import { MOST_STOPS, type Stop } from "../../trip.svelte.ts";
+  import NotSaved from "./NotSaved.svelte";
   import type { Town } from "../../town.ts";
   import type { Planner } from "./planner.svelte.ts";
 
@@ -18,23 +21,27 @@
   }
   let { planner, stop, day }: Props = $props();
 
-  // svelte-ignore state_referenced_locally (someone else's change leaves alone what is typed here)
-  const before = {
-    name: stop?.name ?? "",
-    time: stop?.time ?? "",
-    note: stop?.note ?? "",
-    address: stop?.address ?? "",
-    town: stop?.town ?? null,
-  };
-  let name = $state(before.name);
-  let time = $state(before.time);
-  let note = $state(before.note);
-  let address = $state(before.address);
-  let town = $state<Town | null | undefined>(before.town);
+  const open = $derived(planner.open);
+  // Someone else's change leaves alone what is typed here.
+  // svelte-ignore state_referenced_locally
+  const texts = new Texts(textsOf(stop), () => stop && textsOf(planner.find(stop.id)));
+  // svelte-ignore state_referenced_locally
+  const timeBefore = stop?.time ?? "";
+  let time = $state(timeBefore);
+  // svelte-ignore state_referenced_locally
+  let townBefore = $state.raw(stop?.town ?? null);
+  // svelte-ignore state_referenced_locally
+  let town = $state.raw<Town | null | undefined>(townBefore);
 
+  function textsOf(stop?: Stop) {
+    return { name: stop?.name ?? "", address: stop?.address ?? "", note: stop?.note ?? "" };
+  }
+
+  /** The Day a new one was for went to the Ideas with all it had, so this goes there too. */
+  const removed = $derived(!stop && day !== null && !open.trip!.days.some(({ id }) => id === day));
   const title = $derived.by(() => {
     if (stop) return day ? "Edit this stop" : "Edit this idea";
-    const number = planner.open.trip!.days.find(({ id }) => id === day)?.number;
+    const number = open.trip!.days.find(({ id }) => id === day)?.number;
     return number ? `Add a stop to Day ${number}` : "Add an idea";
   });
 
@@ -45,36 +52,56 @@
   const save = () =>
     saving.make(async () => {
       if (stop) {
-        // Only what was changed here, so that someone else's change to the rest stays.
-        const changed = {
-          name: name === before.name ? undefined : name,
-          time: time === before.time ? undefined : time || null,
-          note: note === before.note ? undefined : note,
-          address: address === before.address ? undefined : address,
-          town: town?.id === before.town?.id && address === before.address ? undefined : place(),
-        };
-        if (Object.values(changed).some((value) => value !== undefined))
-          await planner.open.change("PATCH", `/stops/${stop.id}`, changed);
+        // Whoever keeps someone else's address keeps the Town that came with it.
+        if (texts.clashes.some(({ name, keep }) => name === "address" && keep === "theirs"))
+          town = townBefore = planner.find(stop.id)?.town ?? null;
+        const saved = await texts.save(async (rewrites) => {
+          // Only what was changed here, so that someone else's change to the rest stays.
+          const changed = {
+            ...rewrites,
+            ...(time !== timeBefore && { time: time || null }),
+            ...((rewrites.address || town?.id !== townBefore?.id) && { town: place() }),
+          };
+          if (Object.keys(changed).length) await open.write("PATCH", `/stops/${stop.id}`, changed);
+        });
+        if (!saved) return;
       } else {
-        await planner.open.change("POST", "/stops", { day, name, time: time || null, note, address, town: place() });
+        await open.write("POST", "/stops", {
+          day: removed ? null : day,
+          time: time || null,
+          ...texts.now,
+          town: place(),
+        });
       }
       planner.writing = undefined;
     });
 </script>
 
-<Dialog {title} bind:open={() => true, () => (planner.writing = undefined)} onsubmit={save}>
+<Dialog
+  {title}
+  bind:open={() => true, () => (planner.writing = undefined)}
+  onsubmit={save}
+  typed={texts.typed || time !== timeBefore || town?.id !== townBefore?.id}
+>
   {#if saving.failed === "invalid"}
     <Problem>It needs a name, on one line.</Problem>
   {:else if saving.failed === "too_many_stops"}
     <Problem>A trip can have {MOST_STOPS.toLocaleString("en-US")} stops and ideas at most.</Problem>
-  {:else if saving.failed}
-    <Problem retry={saving.again}>This wasn’t saved. What you typed is still here.</Problem>
+  {:else if !(removed && saving.failed === "not_found")}
+    <NotSaved {saving} {open} />
   {/if}
-  <Field label="Name" bind:value={name} required maxlength={120} autocomplete="off" />
-  <Field label="Time" type="time" bind:value={time} hint="Leave it empty if any time will do." />
-  <AddressAndTown trip={planner.open.trip!.id} bind:address bind:town />
-  <Field label="Note" rows={3} maxlength={5000} bind:value={note} />
+  {#if removed}
+    <Problem>Someone removed that day. What you typed is still here, and goes to Ideas when you add it.</Problem>
+  {/if}
+  {#if texts.clashes.length}
+    <BothVersions {texts} labels={{ name: "Name", address: "Address", note: "Note" }} />
+  {:else}
+    <Field label="Name" bind:value={texts.now.name} required maxlength={120} autocomplete="off" />
+    <Field label="Time" type="time" bind:value={time} hint="Leave it empty if any time will do." />
+    <AddressAndTown trip={open.trip!.id} bind:address={texts.now.address} bind:town />
+    <Field label="Note" rows={3} maxlength={5000} bind:value={texts.now.note} />
+  {/if}
   {#snippet actions()}
-    <button type="submit" class="accent">{stop ? "Save" : "Add it"}</button>
+    <button type="submit" class="accent">{texts.clashes.length ? "Keep this" : stop ? "Save" : "Add it"}</button>
   {/snippet}
 </Dialog>

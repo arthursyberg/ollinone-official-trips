@@ -1,5 +1,7 @@
 import { api, Refused } from "./api.ts";
 import { daysBetween, today } from "./dates.svelte.ts";
+import { latest } from "./latest.ts";
+import { follow } from "./live.ts";
 import type { Look } from "./look.ts";
 import type { Town } from "./town.ts";
 
@@ -71,28 +73,28 @@ export class OpenTrip {
   unanswered = $state(false);
   /** The last change was refused, because the User's role is another one now. */
   refused = $state(false);
+  /** How often the Trip was loaded. Whatever loads more about it does that again when this changes. */
+  loaded = $state(0);
   #path: string;
-  #asked = 0;
 
   constructor(id: string) {
     this.#path = `/api/trips/${id}`;
-    void this.load();
   }
 
+  /** Loads the Trip, now and whenever someone changes it, until what this gives is called. */
+  follow = () => follow(`${this.#path}/events`, this.load);
+
   /** Asks the server for the Trip as it is now. It never throws: a failure is in `unanswered`. */
-  load = async () => {
-    // Only the answer to the latest question counts, whichever comes first.
-    const asked = ++this.#asked;
+  load = latest(async () => {
     try {
       const trip = await api<Trip>("GET", this.#path);
-      if (asked === this.#asked) Object.assign(this, { trip, unanswered: false });
+      Object.assign(this, { trip, unanswered: false, gone: false, loaded: this.loaded + 1 });
     } catch (error) {
       if (!(error instanceof Refused)) throw error;
-      if (asked !== this.#asked) return;
       if (error.code === "not_found") this.gone = true;
       else this.unanswered = true;
     }
-  };
+  });
 
   /**
    * Changes something under the Trip's address, such as `/days`, and shows the
@@ -102,11 +104,21 @@ export class OpenTrip {
   change = async <Answer = void>(method: string, path: string, body?: unknown): Promise<Answer | undefined> => {
     this.refused = false;
     try {
-      return await api<Answer>(method, this.#path + path, body);
+      return await this.write<Answer>(method, path, body);
     } catch (error) {
       if (error instanceof Refused && error.code === "forbidden") this.refused = true;
       // Someone removed what this was about, which the page is about to show.
       else if (!(error instanceof Refused && error.code === "not_found")) throw error;
+    }
+  };
+
+  /**
+   * The same for what someone typed: it throws whatever the reason, so that the
+   * form can stay and say it with a pages/trip/NotSaved.svelte.
+   */
+  write = async <Answer = void>(method: string, path: string, body?: unknown): Promise<Answer> => {
+    try {
+      return await api<Answer>(method, this.#path + path, body);
     } finally {
       await this.load();
     }

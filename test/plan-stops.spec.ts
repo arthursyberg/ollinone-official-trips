@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test, type Person } from "./harness/index.ts";
+import { expect, lose, test, type Person } from "./harness/index.ts";
 import { fitsEveryScreen, screens, tabTo } from "./harness/screens.ts";
 
 const phone = { hasTouch: true, isMobile: true, viewport: screens["small phone"] };
@@ -249,18 +249,17 @@ test("a Stop that wasn't saved stays in the form, and one that didn't move can b
 }) => {
   const ana = await signIn("ana");
   const page = await open(ana, await make(ana, [["Walk", "Lunch"]]));
-  const lose = () => page.route("**/api/**", (route) => route.abort(), { times: 1 });
   await button(page, "Add a stop").click();
   await page.getByLabel("Name").fill("Lighthouse");
   await page.getByLabel("Note").fill("Bring a coat");
-  await lose();
+  await lose(page, "POST");
   await button(page, "Add it").click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("wasn’t saved");
   await expect(page.getByLabel("Note")).toHaveValue("Bring a coat");
   await button(page, "Try again").click();
   await reads(page, "Day 1", ["Walk", "Lunch", "Lighthouse"]);
 
-  await lose();
+  await lose(page, "PUT");
   await button(page, "Move Lunch up").click();
   await expect(page.getByRole("alert")).toContainText("wasn’t saved");
   await button(page, "Try again").click();
@@ -275,7 +274,9 @@ test("the plan fits every screen, with whatever is written in it", async ({ sign
   const address = await make(ana, days, [`10:00 ${long}`, "Stargazing"], { startsOn: "2026-09-12" });
   const { days: real } = await (await ana.api.get(`/api${address}`)).json();
   const note = `Bring:\n- a coat\n- ${"x".repeat(200)}`;
-  await ana.api.patch(`/api${address}/stops/${real[0].items[0].id}`, { data: { note, skipped: true } });
+  await ana.api.patch(`/api${address}/stops/${real[0].items[0].id}`, {
+    data: { note: { was: "", now: note }, skipped: true },
+  });
   const page = await open(ana, address);
   await expect(rows(page, "Day 1")).toHaveCount(3);
   await fitsEveryScreen(page);

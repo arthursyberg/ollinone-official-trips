@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { api } from "../../api.ts";
+  import { api, Refused } from "../../api.ts";
   import { Attempt } from "../../attempt.svelte.ts";
   import Choices from "../../parts/Choices.svelte";
   import Dialog from "../../parts/Dialog.svelte";
@@ -13,6 +13,7 @@
   import Loading from "../../parts/Loading.svelte";
   import Menu from "../../parts/Menu.svelte";
   import Problem from "../../parts/Problem.svelte";
+  import { latest } from "../../latest.ts";
   import type { Role } from "../../trip.svelte.ts";
   import type { TabProps } from "./tabs.ts";
 
@@ -38,9 +39,18 @@
 
   let found = $state<People>();
   const sharing = $derived(found?.sharing);
-  const load = async () => (found = await api<People>("GET", `/api/trips/${trip.id}/people`));
+  const load = latest(async () => void (found = await api<People>("GET", `/api/trips/${trip.id}/people`)));
   const loading = new Attempt();
   void loading.make(load);
+  // Someone else may have changed it too. What is here stays if that can't be loaded.
+  // svelte-ignore state_referenced_locally (that much is loaded already)
+  const first = open.loaded;
+  $effect(() => {
+    if (open.loaded > first)
+      load().catch((error) => {
+        if (!(error instanceof Refused)) throw error;
+      });
+  });
 
   const saving = new Attempt();
   let last = Promise.resolve();
@@ -112,7 +122,7 @@
   {#if saving.failed}
     <div class="problem"><Problem retry={saving.again}>That change wasn’t saved.</Problem></div>
   {/if}
-  {#if loading.failed}
+  {#if loading.failed && !found}
     <Problem retry={loading.again}>The list of people couldn’t be loaded.</Problem>
   {:else if !found}
     <Loading />
