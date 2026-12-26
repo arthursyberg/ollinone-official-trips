@@ -4,6 +4,7 @@ import type { Phase } from "../../today.ts";
 import type { OpenTrip, Trip } from "../../trip.svelte.ts";
 import Bookings from "./Bookings.svelte";
 import Journal from "./Journal.svelte";
+import Map from "./Map.svelte";
 import Plan from "./Plan.svelte";
 import Today from "./Today.svelte";
 
@@ -27,6 +28,7 @@ export const tabs: Tab[] = [
   { path: "today", label: "Today", icon: "today", Screen: Today },
   { path: "plan", label: "Plan", icon: "plan", Screen: Plan },
   { path: "bookings", label: "Bookings", icon: "ticket", Screen: Bookings },
+  { path: "map", label: "Map", icon: "map", Screen: Map },
   { path: "journal", label: "Journal", icon: "pencil", Screen: Journal },
 ];
 

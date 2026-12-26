@@ -87,6 +87,23 @@ export interface Day {
   items: Item[];
 }
 
+/** The Towns of a Trip in the order it first comes to them, and the line that joins them. */
+export interface Route {
+  towns: {
+    town: Town;
+    /** The numbers of the Days on which something happens there. There is at least one. */
+    days: number[];
+  }[];
+  /** From one of `towns` to another, by their place in it, in the order they are traveled. */
+  legs: Leg[];
+}
+
+export interface Leg {
+  from: number;
+  to: number;
+  flight: boolean;
+}
+
 /** What a User is to a Trip. */
 export type Role = "owner" | "editor" | "viewer";
 
@@ -106,6 +123,8 @@ export interface Trip {
   traveling: boolean;
   /** In order of time, on a Day or not. */
   bookings: Booking[];
+  /** Through everything that is on a Day, but for skipped Stops. */
+  route: Route;
   /** Who is going, for those who may see whom a Booking is for. */
   travelers: { id: string; username: string }[] | null;
 }
@@ -114,7 +133,7 @@ export interface Trip {
 export const mayChange = ({ role }: Pick<Trip, "role">) => role !== "viewer";
 
 /** A Trip as the list of them has it, with only the number of Days. */
-export type ListedTrip = Omit<Trip, "days" | "ideas" | "bookings" | "travelers"> & { days: number };
+export type ListedTrip = Omit<Trip, "days" | "ideas" | "bookings" | "route" | "travelers"> & { days: number };
 
 /** The most Days a Trip can have. */
 export const MOST_DAYS = 366;

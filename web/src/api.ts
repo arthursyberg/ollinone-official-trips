@@ -48,6 +48,18 @@ export async function api<Answer>(method: string, path: string, body?: unknown, 
   return refused(await response.json().catch(() => undefined));
 }
 
+/** Gets something that isn't JSON. Otherwise like `api`. */
+export async function download(path: string): Promise<ArrayBuffer> {
+  let response: Response;
+  try {
+    response = await fetch(path, { signal: AbortSignal.timeout(PATIENCE) });
+    if (response.ok) return await response.arrayBuffer();
+  } catch {
+    throw new Refused("offline");
+  }
+  return refused(await response.json().catch(() => undefined));
+}
+
 /** For an answer that isn't a success, with its JSON if it has any. It doesn't come back when the page is left. */
 function refused(answer: { error?: string } | undefined): Promise<never> {
   const code = answer?.error ?? "internal";

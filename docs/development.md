@@ -20,6 +20,7 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 - `src/`: the server. `app.rs` says which routes need a session, `guard.rs` enforces it, and `routes/` has one module for each group of routes.
 - `fonts/`: the fonts of the itinerary PDF. The pages have theirs from npm.
 - `towns/`: the list of Towns and how one is found, as a crate of its own, so that its slow build runs again only when it changes.
+- `map/`: the map of the world, as one file that the server hands out in tiles.
 - `migrations/`: the database, in SQL. They run at start, before the first answer.
 - `web/`: the pages. `App.svelte` lists them, `parts/` holds what they share, and `test/` has pages that only a test build includes.
 - `test/`: the tests. `test/harness/` starts Trips and plays the Hub, and `test/seam2/` runs it on a real one.
@@ -46,6 +47,10 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 **What only some may see.** Confirmation numbers, files and whom a Booking is for are only in its `private`, which is `null` for a Viewer who isn't a Traveler. `Part::may_see_private` in `src/access.rs` says who gets it. Whatever else shows them, such as the PDF, asks the same.
 
 **What happens on a Day.** `Plan::read` in `src/plan.rs` gives every Day with all that is on it, in order: Stops, and the `Moment`s of Bookings, which are their start, their end and the nights of a stay, each with its time and Town. Read it in `plan::at_one_moment`, and don't put the parts together again elsewhere.
+
+**The Route.** `Route::through(&plan)` in `src/route.rs` gives the Towns of a Trip in the order it first comes to them, each with the numbers of its Days, and the legs between them. It is in the Trip's answer as `route`. Whatever goes from Town to Town uses it: the first of `days` is the first Day there, and their number how many. It leaves out skipped Stops, Ideas, and Bookings that aren't on a Day.
+
+**A map.** `<RouteMap {route} label="..." />` fills the box it stands in, which needs a height. With `still` it is a picture without buttons, for where it is small. Whatever it shows has to be in words beside it. In `web/src/map/`, `tiles.ts` loads the map, `draw.ts` draws it, `markers.ts` finds room for the names, and `view.ts` has the arithmetic, also for going around the world.
 
 **Something on a Day.** Everything on a Day is in one order, which only `src/order.rs` sets: it moves one thing at a time, and keeps what has a time in order of time. Bookings are on real dates, so call `order::follow_dates` after anything that changes the date of a Day; it puts them on the right ones. In `web/src/pages/trip/`, `planner.svelte.ts` moves things for the page, and `Rows.svelte` draws the order of a Day and of the Ideas.
 
@@ -106,6 +111,12 @@ An open page asks for the Trip again whenever something changes, also after its 
 `towns/data/` holds about 321,000 Towns and 31,000 starts of postcodes, made from GeoNames by `scripts/update-towns.mjs`. Builds and tests use only these files. To update them, run the script (it downloads about 670 MB) and commit what it writes. A Town that was once in the list stays in it, because the database keeps only its id. `towns/build.rs` packs them into the binary, where they are searched in place, so only the parts in use take memory.
 
 `test/addresses.tsv` holds addresses and their Towns, each with the page it was found on; a new one needs its source too. `test/addresses-unverified.tsv` holds older ones that nobody looked up, only to notice when the matching gets worse. For both, a test fails if fewer are found than before. Raise its number when the matching gets better, and never lower it. Change the matching in `towns/src/address.rs` for a kind of address, never for one in the table, and try it on addresses that were never tried before.
+
+## The map of the world
+
+`map/world.bin` (5.5 MB) is made from [Natural Earth](https://www.naturalearthdata.com) by `scripts/update-map.mjs`, which says how the file is laid out and what is on the map from which zoom. Builds and tests use only this file. To change the map, run the script (it downloads about 170 MB) and commit what it writes: the file and its version, which is in the address of every tile, so that browsers may keep them.
+
+Trips doesn't decide whose a border is. Every line that Natural Earth doesn't call a plain international boundary is dashed, for everyone alike, and no country is named or colored.
 
 ## Releasing
 

@@ -11,6 +11,7 @@ pub mod events;
 pub mod health;
 pub mod itinerary;
 pub mod journal;
+pub mod map;
 pub mod me;
 pub mod notices;
 pub mod pages;

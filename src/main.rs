@@ -18,6 +18,7 @@ mod order;
 mod photo;
 mod plan;
 mod printer;
+mod route;
 mod routes;
 mod sessions;
 mod today;
