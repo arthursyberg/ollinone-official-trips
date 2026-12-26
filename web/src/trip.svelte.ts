@@ -2,11 +2,23 @@ import { api, Refused } from "./api.ts";
 import { daysBetween, today } from "./dates.svelte.ts";
 import type { Look } from "./look.ts";
 
+/** Something planned or done on a Day. Without a Day it is an Idea. */
+export interface Stop {
+  id: string;
+  name: string;
+  /** As the clocks there show it, such as `09:30`. */
+  time: string | null;
+  note: string;
+  skipped: boolean;
+}
+
 export interface Day {
   id: string;
   /** From 1. It changes when Days before it are added or removed, and so does the date. */
   number: number;
   date: string | null;
+  /** Everything on it, in one order. What has a time is in order of time. */
+  items: Stop[];
 }
 
 export interface Trip {
@@ -16,13 +28,17 @@ export interface Trip {
   /** The date of Day 1. */
   startsOn: string | null;
   days: Day[];
+  ideas: Stop[];
 }
 
 /** A Trip as the list of them has it, with only the number of Days. */
-export type ListedTrip = Omit<Trip, "days"> & { days: number };
+export type ListedTrip = Omit<Trip, "days" | "ideas"> & { days: number };
 
 /** The most Days a Trip can have. */
 export const MOST_DAYS = 366;
+
+/** The most Stops and Ideas a Trip can have. */
+export const MOST_STOPS = 2000;
 
 export type Phase = "now" | "before" | "after";
 
