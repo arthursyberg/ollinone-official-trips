@@ -29,7 +29,9 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **A route about a Trip.** Its address starts with `/api/trips/{trip}`, and its first argument is `ToSee(trip)`, `ToChange(trip)` (Owner and Editors) or `ToShare(trip)` (Owner only) from `src/access.rs`. That is the one place that knows what a User may do with a Trip: whoever may not see it gets the 404 of a Trip that doesn't exist, and whoever may only see it a 403, whatever else is wrong with the request. A query about several Trips or Users joins the view `trip_people`, which has a row for everyone who can see a Trip. After anything that takes access away, end their being a Traveler too, as `src/routes/people.rs` does.
 
-**Its line in the permission tests.** `"PUT /api/trips/{trip}/start": toChange(204, { startsOn: "2026-09-12" })` says who the route is for, the status they get and what they send. There are `signedIn`, `toSee`, `toChange` and `toShare`, and `{ ...toSee(200), Viewer: 403 }` makes an exception. What else the address names, such as `{day}`, gets a real one in `prepare`.
+**Its line in the permission tests.** `"PUT /api/trips/{trip}/start": toChange(204, { startsOn: "2026-09-12" })` says who the route is for, the status they get and what they send. There are `signedIn`, `toSee`, `toChange` and `toShare`, and `{ ...toSee(200), Viewer: 403 }` makes an exception. What else the address names, such as `{day}` or `{stop}`, gets a real one in `prepare`.
+
+**Something on a Day.** Everything on a Day is in one order, which only `src/order.rs` sets: it moves one thing at a time, and keeps what has a time in order of time. In `web/src/pages/trip/`, `planner.svelte.ts` moves things for the page, and `Rows.svelte` draws the order of a Day and of the Ideas.
 
 **A table.** Add `migrations/000N_what.sql`, and never change one that has been released. What a User alone owns references `users` with `ON DELETE CASCADE`, so that User Deletion erases it. Raise `dataVersion` in `apps/trips/ollinone.yaml` when a migration changes the shape of data that a release has written.
 

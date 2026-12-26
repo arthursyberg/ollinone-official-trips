@@ -1,6 +1,6 @@
 //! `/api/trips`: a User's Trips, and one Trip with its Days.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use axum::{
     Json, Router,
@@ -21,7 +21,7 @@ use crate::{
     guard::SignedIn,
     input::{self, Body},
     look::{Background, Colors, Look},
-    routes::days::MOST_DAYS,
+    routes::{days::MOST_DAYS, stops::Stop},
 };
 
 const LONGEST_NAME: usize = 80;
@@ -72,6 +72,7 @@ struct Opened {
     #[serde(flatten)]
     trip: Trip,
     days: Vec<Day>,
+    ideas: Vec<Stop>,
 }
 
 #[derive(Serialize)]
@@ -80,6 +81,8 @@ struct Day {
     /// From 1, by its place in the Trip.
     number: usize,
     date: Option<NaiveDate>,
+    /// Everything on it, in one order.
+    items: Vec<Stop>,
 }
 
 async fn read(
@@ -87,18 +90,33 @@ async fn read(
     SignedIn(user): SignedIn,
     State(app): State<Arc<App>>,
 ) -> Result<Json<Opened>, Error> {
+    // All of it as it was at one moment, whatever changes meanwhile.
+    let mut now = app
+        .database
+        .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .await?;
     let days: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM days WHERE trip_id = $1 ORDER BY position")
         .bind(trip)
-        .fetch_all(&app.database)
+        .fetch_all(&mut *now)
+        .await?;
+    let stops: Vec<Stop> = sqlx::query_as("SELECT * FROM stops WHERE trip_id = $1 ORDER BY position")
+        .bind(trip)
+        .fetch_all(&mut *now)
         .await?;
     let trip: Trip = sqlx::query_as(
         "SELECT trips.*, role FROM trips JOIN trip_people ON trip_id = trips.id WHERE trips.id = $1 AND user_id = $2",
     )
     .bind(trip)
     .bind(&user.id)
-    .fetch_optional(&app.database)
+    .fetch_optional(&mut *now)
     .await?
     .ok_or(Error::NotFound)?;
+    now.commit().await?;
+
+    let mut on_days: HashMap<Option<Uuid>, Vec<Stop>> = HashMap::new();
+    for stop in stops {
+        on_days.entry(stop.day_id).or_default().push(stop);
+    }
     let days = days
         .into_iter()
         .enumerate()
@@ -108,9 +126,11 @@ async fn read(
             date: trip
                 .starts_on
                 .and_then(|start| start.checked_add_days(Days::new(i as u64))),
+            items: on_days.remove(&Some(id)).unwrap_or_default(),
         })
         .collect();
-    Ok(Json(Opened { trip, days }))
+    let ideas = on_days.remove(&None).unwrap_or_default();
+    Ok(Json(Opened { trip, days, ideas }))
 }
 
 #[derive(Deserialize)]

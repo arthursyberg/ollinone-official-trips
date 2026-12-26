@@ -9,6 +9,7 @@ pub mod me;
 pub mod notices;
 pub mod pages;
 pub mod people;
+pub mod stops;
 #[cfg(feature = "test-clock")]
 pub mod test_clock;
 pub mod trips;

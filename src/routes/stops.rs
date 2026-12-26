@@ -1,0 +1,195 @@
+//! `/api/trips/{trip}/stops`: the Stops on a Trip's Days, and its Ideas, which
+//! are Stops without a Day.
+
+use std::sync::Arc;
+
+use axum::{
+    Json, Router,
+    extract::{FromRequestParts, State},
+    http::{StatusCode, request::Parts},
+    routing::{patch, post, put},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sqlx::FromRow;
+use uuid::Uuid;
+
+use crate::{
+    access::{ToChange, id_in_path},
+    app::App,
+    error::Error,
+    input::{self, Body, TimeOfDay, given},
+    order::{self, Place},
+    routes::days,
+};
+
+const LONGEST_NAME: usize = 120;
+const LONGEST_NOTE: usize = 5000;
+/// So that nobody fills the Hub with Stops.
+const MOST_STOPS: i64 = 2000;
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/api/trips/{trip}/stops", post(add))
+        .route("/api/trips/{trip}/stops/{stop}", patch(change))
+        .route("/api/trips/{trip}/stops/{stop}/place", put(place))
+}
+
+/// The `{stop}` in the route's address. Whether the Trip has it is for the
+/// route to find out.
+pub struct StopId(pub Uuid);
+
+impl FromRequestParts<Arc<App>> for StopId {
+    type Rejection = Error;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Error> {
+        id_in_path(parts, app, "stop").await.map(Self)
+    }
+}
+
+/// A Stop as the pages get it, in the order of its Day.
+#[derive(Serialize, FromRow)]
+pub struct Stop {
+    pub id: Uuid,
+    #[serde(skip)]
+    pub day_id: Option<Uuid>,
+    name: String,
+    time: Option<TimeOfDay>,
+    note: String,
+    skipped: bool,
+}
+
+#[derive(Deserialize)]
+struct NewStop {
+    /// The Day it goes on, or `null` for an Idea.
+    #[serde(deserialize_with = "Option::deserialize")]
+    day: Option<Uuid>,
+    name: String,
+    time: Option<TimeOfDay>,
+    #[serde(default)]
+    note: String,
+}
+
+async fn add(
+    ToChange(trip): ToChange,
+    State(app): State<Arc<App>>,
+    Body(new): Body<NewStop>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    let name = input::line(&new.name, LONGEST_NAME)?;
+    let note = input::text(&new.note, LONGEST_NOTE)?;
+    let mut changes = app.database.begin().await?;
+    let days = days::lock(&mut changes, trip).await?;
+    has_day(&days, new.day)?;
+    let stops: i64 = sqlx::query_scalar("SELECT count(*) FROM stops WHERE trip_id = $1")
+        .bind(trip)
+        .fetch_one(&mut *changes)
+        .await?;
+    if stops >= MOST_STOPS {
+        return Err(Error::Conflict("too_many_stops"));
+    }
+    let stop: Uuid = sqlx::query_scalar(
+        "INSERT INTO stops (trip_id, day_id, position, name, time, note) VALUES ($1, $2, 0, $3, $4, $5) RETURNING id",
+    )
+    .bind(trip)
+    .bind(new.day)
+    .bind(name)
+    .bind(new.time)
+    .bind(note)
+    .fetch_one(&mut *changes)
+    .await?;
+    order::put(&mut changes, trip, new.day, stop, Place::End).await?;
+    changes.commit().await?;
+    Ok((StatusCode::CREATED, Json(json!({ "id": stop }))))
+}
+
+/// What changes about a Stop. The rest stays as it is.
+#[derive(Deserialize)]
+struct Changed {
+    #[serde(default, deserialize_with = "given")]
+    name: Option<String>,
+    /// `null` for a Stop without a time.
+    #[serde(default, deserialize_with = "given")]
+    time: Option<Option<TimeOfDay>>,
+    #[serde(default, deserialize_with = "given")]
+    note: Option<String>,
+    #[serde(default, deserialize_with = "given")]
+    skipped: Option<bool>,
+}
+
+async fn change(
+    ToChange(trip): ToChange,
+    StopId(stop): StopId,
+    State(app): State<Arc<App>>,
+    Body(new): Body<Changed>,
+) -> Result<StatusCode, Error> {
+    let name = new.name.map(|name| input::line(&name, LONGEST_NAME)).transpose()?;
+    let note = new.note.map(|note| input::text(&note, LONGEST_NOTE)).transpose()?;
+    let mut changes = app.database.begin().await?;
+    days::lock(&mut changes, trip).await?;
+    let day: Option<Uuid> = sqlx::query_scalar("SELECT day_id FROM stops WHERE id = $1 AND trip_id = $2")
+        .bind(stop)
+        .bind(trip)
+        .fetch_optional(&mut *changes)
+        .await?
+        .ok_or(Error::NotFound)?;
+    if day.is_none() && new.skipped == Some(true) {
+        return Err(Error::Conflict("no_day"));
+    }
+    sqlx::query(
+        "UPDATE stops SET name = coalesce($2, name), time = CASE WHEN $3 THEN $4 ELSE time END,
+             note = coalesce($5, note), skipped = coalesce($6, skipped)
+         WHERE id = $1",
+    )
+    .bind(stop)
+    .bind(name)
+    .bind(new.time.is_some())
+    .bind(new.time.flatten())
+    .bind(note)
+    .bind(new.skipped)
+    .execute(&mut *changes)
+    .await?;
+    if new.time.is_some() {
+        order::put(&mut changes, trip, day, stop, Place::Here).await?;
+    }
+    changes.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct NewPlace {
+    /// The Day it goes on, or `null` for the Ideas.
+    #[serde(deserialize_with = "Option::deserialize")]
+    day: Option<Uuid>,
+    /// What it goes in front of there, or none to put it at the end.
+    before: Option<Uuid>,
+}
+
+async fn place(
+    ToChange(trip): ToChange,
+    StopId(stop): StopId,
+    State(app): State<Arc<App>>,
+    Body(NewPlace { day, before }): Body<NewPlace>,
+) -> Result<StatusCode, Error> {
+    let mut changes = app.database.begin().await?;
+    let days = days::lock(&mut changes, trip).await?;
+    has_day(&days, day)?;
+    // An Idea is still open, so one that was skipped no longer is.
+    sqlx::query("UPDATE stops SET day_id = $3, skipped = skipped AND $3 IS NOT NULL WHERE id = $1 AND trip_id = $2")
+        .bind(stop)
+        .bind(trip)
+        .bind(day)
+        .execute(&mut *changes)
+        .await?;
+    order::put(&mut changes, trip, day, stop, before.map_or(Place::End, Place::Before)).await?;
+    changes.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Refuses a Day that isn't one of these. The Ideas are always there.
+fn has_day(days: &[(Uuid, i32)], day: Option<Uuid>) -> Result<(), Error> {
+    if day.is_none_or(|day| days.iter().any(|(id, _)| *id == day)) {
+        Ok(())
+    } else {
+        Err(Error::NotFound)
+    }
+}

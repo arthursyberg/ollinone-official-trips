@@ -70,6 +70,9 @@ const routes: Record<string, Row> = {
   "DELETE /api/trips/{trip}/people/{user}": toShare(204),
   "PUT /api/trips/{trip}/everyone": toShare(204, { everyone: true }),
   "PUT /api/trips/{trip}/travelers/{user}": toChange(204, { traveling: true }),
+  "POST /api/trips/{trip}/stops": toChange(201, { day: null, name: "Lunch" }),
+  "PATCH /api/trips/{trip}/stops/{stop}": toChange(204, { name: "Lunch" }),
+  "PUT /api/trips/{trip}/stops/{stop}/place": toChange(204, { day: null, before: null }),
 };
 
 /** Routes anyone on the internet reaches. The spec has the whole list. */
@@ -95,8 +98,11 @@ async function prepare(owner: APIRequestContext, june: string) {
   };
   await share(june, "viewer");
   const { days } = await (await owner.get(at)).json();
+  const { id: stop } = await (
+    await owner.post(`${at}/stops`, { data: { day: days[0].id, name: "Lighthouse" } })
+  ).json();
   // What a route's address names, besides the Trip.
-  const ids: Record<string, string> = { "{day}": days[0].id, "{user}": june };
+  const ids: Record<string, string> = { "{day}": days[0].id, "{stop}": stop, "{user}": june };
   return { trip, share, ids };
 }
 
