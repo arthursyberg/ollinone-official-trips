@@ -76,8 +76,9 @@ func buildTripsImage() (string, error) {
 
 	repo := addr + "/ollinone-trips"
 	builtImageTag = repo + ":" + randomHex(6)
-	build := exec.Command("docker", "build", "--quiet",
-		"--build-arg", "FEATURES=test-clock", "--tag", builtImageTag, ".")
+	args := append([]string{"build", "--quiet"}, strings.Fields(os.Getenv("DOCKER_BUILD_OPTIONS"))...)
+	build := exec.Command("docker", append(args,
+		"--build-arg", "FEATURES=test-clock", "--tag", builtImageTag, ".")...)
 	if ready := os.Getenv("TRIPS_IMAGE"); ready != "" {
 		build = exec.Command("docker", "tag", ready, builtImageTag)
 	}

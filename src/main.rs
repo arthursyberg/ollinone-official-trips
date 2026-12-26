@@ -25,7 +25,7 @@ const STOPPING: Duration = Duration::from_secs(8);
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let level = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    tracing_subscriber::fmt().with_env_filter(level).init();
+    tracing_subscriber::fmt().with_ansi(false).with_env_filter(level).init();
 
     let config = Config::from_environment()?;
     config.check_files()?;
