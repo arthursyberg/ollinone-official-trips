@@ -159,7 +159,7 @@ test("a Viewer sees the plan without anything that changes it", async ({ signIn,
   await page.getByRole("link", { name: "Maine" }).click();
   await expect(page.getByRole("heading", { name: "Day 2" })).toBeVisible();
   await expect(page.getByText("Sunday 13 September")).toBeVisible();
-  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("button")).toHaveText(["Itinerary PDF"]);
   await fitsEveryScreen(page);
 });
 

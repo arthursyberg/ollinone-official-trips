@@ -296,7 +296,7 @@ test("a Viewer reads the Stops and Ideas, and finds nothing to change them with"
   const page = await open(ben, address);
   await expect(rows(page, "Day 1")).toHaveText([/09:30\s*Lighthouse/, /Any time\s*Sea glass/]);
   await reads(page, "Ideas", ["Stargazing"]);
-  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("button")).toHaveText(["Itinerary PDF"]);
   await expect(page.getByTitle("Drag to move")).toHaveCount(0);
   await fitsEveryScreen(page);
 });

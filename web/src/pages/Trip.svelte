@@ -8,6 +8,7 @@
   import { typed } from "../typed.svelte.ts";
   import NotFound from "./NotFound.svelte";
   import ChangeLook from "./trip/ChangeLook.svelte";
+  import ItineraryPdf from "./trip/ItineraryPdf.svelte";
   import People from "./trip/People.svelte";
   import DeleteTrip from "./trip/DeleteTrip.svelte";
   import RenameTrip from "./trip/RenameTrip.svelte";
@@ -33,6 +34,7 @@
   let renaming = $state(false);
   let showingPeople = $state(false);
   let deleting = $state(false);
+  let printing = $state(false);
 </script>
 
 <svelte:window
@@ -53,6 +55,7 @@
         <button onclick={() => (renaming = true)}>Rename</button>
         <button onclick={() => (choosingLook = true)}>Change the look</button>
       {/if}
+      <button onclick={() => (printing = true)}>Itinerary PDF</button>
       {#if trip.role === "owner"}<button onclick={() => (deleting = true)}>Delete</button>{/if}
     {/snippet}
     {#if open.refused}
@@ -68,6 +71,7 @@
     {#if showingPeople}<People {trip} {open} bind:shown={showingPeople} />{/if}
   {/if}
   {#if renaming && (mayChange(trip) || typed.any)}<RenameTrip {trip} {open} bind:shown={renaming} />{/if}
+  {#if printing}<ItineraryPdf {trip} bind:shown={printing} />{/if}
   {#if deleting}<DeleteTrip {trip} bind:shown={deleting} />{/if}
 {:else}
   <Page title="Trip">

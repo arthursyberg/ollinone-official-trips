@@ -65,8 +65,35 @@ pub enum Kind {
 }
 
 impl Kind {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Flight => "Flight",
+            Self::Train => "Train",
+            Self::Stay => "Stay",
+            Self::Car => "Car",
+            Self::Restaurant => "Restaurant",
+            Self::Ticket => "Ticket",
+        }
+    }
+
+    /// What its start or its end is called, as in web/src/booking.ts. Those
+    /// without an end are only what they are.
+    pub fn name_of(self, which: Which) -> Option<&'static str> {
+        let (start, end) = match self {
+            Self::Flight | Self::Train => ("Departure", "Arrival"),
+            Self::Stay => ("Check in", "Check out"),
+            Self::Car => ("Pick up", "Return"),
+            Self::Restaurant | Self::Ticket => return None,
+        };
+        match which {
+            Which::Start => Some(start),
+            Which::Night => None,
+            Which::End => Some(end),
+        }
+    }
+
     /// Whether it takes someone from one place to another.
-    fn travels(self) -> bool {
+    pub fn travels(self) -> bool {
         matches!(self, Self::Flight | Self::Train)
     }
 

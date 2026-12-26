@@ -356,7 +356,7 @@ test("a Viewer sees everything and can change nothing, and an Editor only their 
   const viewer = await open(theo, `${maine.page}/journal`);
   await expect(viewer.getByRole("listitem").filter({ hasText: "Nora" })).toHaveCount(4);
   const names = await viewer.getByRole("main").getByRole("button").allTextContents();
-  expect(names.map((name) => name.trim())).toEqual(["Open large", "Open large", "Open large"]);
+  expect(names.map((name) => name.trim())).toEqual(["Itinerary PDF", "Open large", "Open large", "Open large"]);
 
   const editor = await open(june, `${maine.page}/journal`);
   await expect(button(editor, /^More for/)).toHaveCount(1);

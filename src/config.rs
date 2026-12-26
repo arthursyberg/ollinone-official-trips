@@ -21,6 +21,8 @@ pub struct Config {
     pub notice_key: VerifyingKey,
     /// The folder of the built pages.
     pub pages: PathBuf,
+    /// The folder of the itinerary PDF's fonts.
+    pub fonts: PathBuf,
     /// File storage, which is App Data.
     pub files: PathBuf,
 }
@@ -37,6 +39,7 @@ impl Config {
             discovery_url: need("OLLINONE_OIDC_DISCOVERY_URL")?,
             notice_key: key(&need("OLLINONE_NOTICE_KEY")?).context("OLLINONE_NOTICE_KEY")?,
             pages: or("TRIPS_PAGES", "web/dist").into(),
+            fonts: or("TRIPS_FONTS", "fonts").into(),
             files: or("TRIPS_FILES", "/var/lib/trips/files").into(),
         })
     }

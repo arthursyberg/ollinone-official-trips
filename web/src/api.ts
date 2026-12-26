@@ -18,23 +18,29 @@ const json = { "content-type": "application/json" };
  * Asks Trips' server for something under `/api/`, or to change it. When the
  * session is over it leaves the page, unless something is typed on it: then it
  * is `signed_out`, which the dialog says. A file goes as it is, and anything
- * else as JSON.
+ * else as JSON. A PDF comes as a `Blob`.
  */
-export async function api<Answer>(method: string, path: string, body?: unknown): Promise<Answer> {
+export async function api<Answer>(method: string, path: string, body?: unknown, patience = PATIENCE): Promise<Answer> {
   let response: Response;
   try {
     response = await fetch(path, {
       method,
       headers: body === undefined || body instanceof Blob ? {} : json,
       body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
-      signal: method === "GET" ? AbortSignal.timeout(PATIENCE) : undefined,
+      signal: method === "GET" ? AbortSignal.timeout(patience) : undefined,
     });
   } catch {
     throw new Refused("offline");
   }
   if (response.ok) {
     typed.signedOut = false;
-    return response.status === 204 ? (undefined as Answer) : await response.json();
+    if (response.status === 204) return undefined as Answer;
+    const pdf = response.headers.get("content-type") === "application/pdf";
+    try {
+      return (await (pdf ? response.blob() : response.json())) as Answer;
+    } catch {
+      throw new Refused("offline"); // in the middle of the answer
+    }
   }
   return refused(await response.json().catch(() => undefined));
 }
