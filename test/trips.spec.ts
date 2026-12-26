@@ -11,8 +11,9 @@ interface Trip {
   ideas: unknown[];
   bookings: unknown[];
   travelers: unknown[] | null;
+  route: unknown;
 }
-type Listed = Omit<Trip, "days" | "ideas" | "bookings" | "travelers"> & { days: number };
+type Listed = Omit<Trip, "days" | "ideas" | "bookings" | "travelers" | "route"> & { days: number };
 
 /** Makes a Trip and gives its address. */
 async function make(person: Person, trip: Record<string, unknown> = {}): Promise<string> {
@@ -34,8 +35,9 @@ test("a new Trip needs only a name", async ({ signIn }) => {
   expect(await list(ana)).toEqual([]);
   const trip = await look(ana, await make(ana, { name: "  Japan, some day " }));
   expect(trip).toMatchObject({ name: "Japan, some day", startsOn: null, days: [{ number: 1, date: null }] });
-  const { ideas, bookings, travelers, ...listed } = trip;
+  const { ideas, bookings, travelers, route, ...listed } = trip;
   expect([ideas, bookings, travelers]).toEqual([[], [], []]);
+  expect(route).toEqual({ towns: [], legs: [] });
   expect(await list(ana)).toEqual([{ ...listed, days: 1 }]);
 });
 
