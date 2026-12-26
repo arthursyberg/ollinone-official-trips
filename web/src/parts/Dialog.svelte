@@ -20,7 +20,13 @@
   const id = $props.id();
   let dialog = $state<HTMLDialogElement>();
   $effect(() => {
-    if (open) dialog?.showModal();
+    if (!open || !dialog) return;
+    const opener = document.activeElement;
+    dialog.showModal();
+    // The first field, rather than the cross. For pictures and words to choose from, the one chosen.
+    dialog.querySelector<HTMLElement>("form :is(input:not([type=radio]), input:checked, select, textarea)")?.focus();
+    // The browser does this only for a dialog closed by Escape or the cross.
+    return () => (opener as HTMLElement | null)?.focus();
   });
 </script>
 

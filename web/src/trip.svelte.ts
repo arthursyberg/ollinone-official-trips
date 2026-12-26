@@ -1,0 +1,81 @@
+import { api, Refused } from "./api.ts";
+import { daysBetween, today } from "./dates.svelte.ts";
+import type { Look } from "./look.ts";
+
+export interface Day {
+  id: string;
+  /** From 1. It changes when Days before it are added or removed, and so does the date. */
+  number: number;
+  date: string | null;
+}
+
+export interface Trip {
+  id: string;
+  name: string;
+  look: Look;
+  /** The date of Day 1. */
+  startsOn: string | null;
+  days: Day[];
+}
+
+/** A Trip as the list of them has it, with only the number of Days. */
+export type ListedTrip = Omit<Trip, "days"> & { days: number };
+
+/** The most Days a Trip can have. */
+export const MOST_DAYS = 366;
+
+export type Phase = "now" | "before" | "after";
+
+/** Whether a Trip is over, happening today, or still to come, as one without dates always is. */
+export function phase({ startsOn, days }: ListedTrip): Phase {
+  if (!startsOn) return "before";
+  const day = daysBetween(startsOn, today.date);
+  return day < 0 ? "before" : day < days ? "now" : "after";
+}
+
+/** The Trip whose page is open, for every tab of it. */
+export class OpenTrip {
+  /** None until the server has answered. */
+  trip = $state<Trip>();
+  /** It doesn't exist, or this User may not see it, or no longer. */
+  gone = $state(false);
+  /** The server gave no answer, so what is here may be old. */
+  unanswered = $state(false);
+  #path: string;
+  #asked = 0;
+
+  constructor(id: string) {
+    this.#path = `/api/trips/${id}`;
+    void this.load();
+  }
+
+  /** Asks the server for the Trip as it is now. It never throws: a failure is in `unanswered`. */
+  load = async () => {
+    // Only the answer to the latest question counts, whichever comes first.
+    const asked = ++this.#asked;
+    try {
+      const trip = await api<Trip>("GET", this.#path);
+      if (asked === this.#asked) Object.assign(this, { trip, unanswered: false });
+    } catch (error) {
+      if (!(error instanceof Refused)) throw error;
+      if (asked !== this.#asked) return;
+      if (error.code === "not_found") this.gone = true;
+      else this.unanswered = true;
+    }
+  };
+
+  /**
+   * Changes something under the Trip's address, such as `/days`, and shows the
+   * Trip as it is then. Call it in an `Attempt`: it throws if nothing changed.
+   */
+  change = async <Answer = void>(method: string, path: string, body?: unknown): Promise<Answer | undefined> => {
+    try {
+      return await api<Answer>(method, this.#path + path, body);
+    } catch (error) {
+      // Someone removed what this was about, which the page is about to show.
+      if (!(error instanceof Refused && error.code === "not_found")) throw error;
+    } finally {
+      await this.load();
+    }
+  };
+}

@@ -1,9 +1,99 @@
+<!-- Every Trip the User can see, as cards. -->
 <script lang="ts">
+  import { api } from "../api.ts";
+  import { Attempt } from "../attempt.svelte.ts";
+  import { dayAndMonth, daysBetween, month, today } from "../dates.svelte.ts";
   import Empty from "../parts/Empty.svelte";
+  import Greetings from "../parts/Greetings.svelte";
+  import Loading from "../parts/Loading.svelte";
   import Page from "../parts/Page.svelte";
+  import Problem from "../parts/Problem.svelte";
+  import { phase, type ListedTrip, type Phase } from "../trip.svelte.ts";
+  import NewTrip from "./NewTrip.svelte";
+
+  let trips = $state<ListedTrip[]>();
+  let planning = $state(false);
+
+  const loading = new Attempt();
+  void loading.make(async () => (trips = await api<ListedTrip[]>("GET", "/api/trips")));
+
+  const days = ({ days }: ListedTrip) => (days === 1 ? "1 day" : `${days} days`);
+  const groups: { phase: Phase; title: string; about(trip: ListedTrip): string }[] = [
+    {
+      phase: "now",
+      title: "Happening now",
+      about: (trip) => `Day ${daysBetween(trip.startsOn!, today.date) + 1} of ${trip.days}`,
+    },
+    {
+      phase: "before",
+      title: "Coming up",
+      about: (trip) => `${trip.startsOn ? `Starts ${dayAndMonth(trip.startsOn)}` : "No dates yet"}, ${days(trip)}`,
+    },
+    { phase: "after", title: "Finished", about: (trip) => `${month(trip.startsOn!)}, ${days(trip)}` },
+  ];
+
+  /** The groups that have a Trip, each with the nearest to today first, and those without dates last. */
+  const filled = $derived(
+    groups
+      .map((group) => {
+        const order = group.phase === "after" ? -1 : 1;
+        const found = (trips ?? [])
+          .filter((trip) => phase(trip) === group.phase)
+          .sort((a, b) => order * (a.startsOn ?? "9999").localeCompare(b.startsOn ?? "9999"));
+        return { ...group, found };
+      })
+      .filter(({ found }) => found.length),
+  );
 </script>
 
 <Page title="Trips">
-  <h1>Your trips</h1>
-  <Empty title="No trips yet." />
+  {#snippet actions()}<button onclick={() => (planning = true)}>Plan a trip</button>{/snippet}
+
+  <h1 class="spoken">Your trips</h1>
+  {#if loading.failed}
+    <Problem retry={loading.again}>Your trips couldn’t be loaded.</Problem>
+  {:else if !trips}
+    <Loading />
+  {:else if !trips.length}
+    <Empty title="No trips yet">
+      <p>All it takes is a name. Dates can come later.</p>
+    </Empty>
+  {:else}
+    {#each filled as { phase, title, about, found } (phase)}
+      <section aria-labelledby={phase}>
+        <h2 id={phase}>{title}</h2>
+        <ul class="greetings">
+          {#each found as trip (trip.id)}
+            <li>
+              <a href="/trips/{trip.id}">
+                <!-- The name under it says it to screen readers. -->
+                <div aria-hidden="true"><Greetings look={trip.look} name={trip.name} /></div>
+                <strong>{trip.name}</strong>
+              </a>
+              <span class="quiet">{about(trip)}</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
+  {/if}
 </Page>
+
+{#if planning}<NewTrip bind:open={planning} />{/if}
+
+<style>
+  section + section {
+    margin-top: 3rem;
+  }
+
+  a {
+    display: block;
+    text-decoration: none;
+  }
+
+  strong {
+    display: block;
+    margin-top: 1.1rem;
+    font-size: 1.15rem;
+  }
+</style>

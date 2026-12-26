@@ -4,12 +4,16 @@
   import HubSilent from "./pages/HubSilent.svelte";
   import NotFound from "./pages/NotFound.svelte";
   import SignedOut from "./pages/SignedOut.svelte";
+  import Trip from "./pages/Trip.svelte";
   import { at, find, type Page } from "./router.svelte.ts";
   import { pages as test } from "./test/pages.ts";
 
   // Every page that needs a session, each in a parts/Page.svelte. A new one goes here.
   const pages: Record<string, Page> = {
     "/": Home,
+    "/trips/:trip": Trip,
+    // One of the tabs in pages/trip/tabs.ts.
+    "/trips/:trip/:tab": Trip,
     ...test,
   };
 
@@ -23,7 +27,7 @@
   <SignedOut />
 {:else if me.username}
   {#if found}
-    <found.Page params={found.params} />
+    {#key found.params.trip}<found.Page params={found.params} />{/key}
   {:else}
     <NotFound />
   {/if}
