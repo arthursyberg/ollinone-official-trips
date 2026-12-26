@@ -173,7 +173,7 @@ impl Itinerary {
                 plan.days.iter().filter(|day| chosen.contains(&day.id)).collect()
             }
         };
-        let towns = || plan.days.iter().flat_map(|day| &day.items).map(town_of);
+        let towns = || plan.days.iter().flat_map(|day| &day.items).map(Item::town);
         let mut writer = Writer {
             plan,
             confirmations,
@@ -220,7 +220,7 @@ struct Writer<'a> {
 impl Writer<'_> {
     fn day(&mut self, day: &Day) -> Section {
         // The one it is spent in.
-        let town = day.items.iter().filter_map(town_of).next_back();
+        let town = day.items.iter().filter_map(Item::town).next_back();
         let before = self.han;
         self.han = Han::in_town(town).unwrap_or(before);
         let about: Vec<String> = [day.date.map(written), town.and_then(Town::name).map(str::to_owned)]
@@ -398,13 +398,6 @@ fn place(address: &str, town: Option<Town>, han: Han) -> Vec<Line> {
         place.extend(town.name().map(|name| Line::new(name, han)));
     }
     place
-}
-
-fn town_of(item: &Item) -> Option<Town> {
-    match item {
-        Item::Stop(stop) => stop.town.filter(|_| !stop.skipped),
-        Item::Moment(moment) => moment.town,
-    }
 }
 
 /// Such as `Days 1 to 3 and 5 of 6`.

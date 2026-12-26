@@ -7,7 +7,7 @@
   import Icon from "../../parts/Icon.svelte";
   import RouteMap from "../../parts/RouteMap.svelte";
   import { whereIs } from "../../town.ts";
-  import { isMoment, type Item } from "../../trip.svelte.ts";
+  import { doneOn, isMoment, type Item } from "../../trip.svelte.ts";
   import { count, daysInWords, plural } from "../../words.ts";
   import type { TabProps } from "./tabs.ts";
 
@@ -16,9 +16,9 @@
   const names = $derived(trip.route.towns.map(({ town }) => town.name));
   const towns = $derived(
     trip.route.towns.map(({ town, days }) => {
-      const there = trip.days.flatMap(({ items, number, date }) => {
-        const here = items.filter((item) => item.town?.id === town.id && (isMoment(item) || !item.skipped));
-        return here.length ? [{ number, date, items: here }] : [];
+      const there = trip.days.flatMap((day) => {
+        const here = doneOn(day).filter((item) => item.town?.id === town.id);
+        return here.length ? [{ ...day, items: here }] : [];
       });
       const items = there.flatMap(({ items }) => items);
       const bookings = new Set(items.flatMap((item) => (isMoment(item) ? item.booking : []))).size;

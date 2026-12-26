@@ -17,6 +17,8 @@ export interface Entry {
   /** What a note says. What a photo shows, which may be empty. */
   text: string;
   town: Town | null;
+  /** The Town a photo was taken in, as far as anyone can tell: its own, or that of its Stop or Day. */
+  takenIn: Town | null;
   /** Its pixels, or `null` for a note. */
   photo: { width: number; height: number } | null;
 }

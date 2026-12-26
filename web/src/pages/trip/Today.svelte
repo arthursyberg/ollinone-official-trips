@@ -6,7 +6,7 @@
   import type { Postcard } from "../../postcards.ts";
   import { go } from "../../router.svelte.ts";
   import { at } from "../../today.ts";
-  import { isMoment, mayChange, stopsOn, type Day } from "../../trip.svelte.ts";
+  import { doneOn, isMoment, mayChange, type Day } from "../../trip.svelte.ts";
   import { typed } from "../../typed.svelte.ts";
   import { plural } from "../../words.ts";
   import AddPhotos from "./AddPhotos.svelte";
@@ -25,10 +25,10 @@
 
   /** Such as `3 stops and 1 booking in Camden, from 07:30`, which is enough to set the alarm. */
   function glimpse(day: Day): string {
-    const items = day.items.filter((item) => isMoment(item) || !item.skipped);
+    const items = doneOn(day);
     const booked = items.filter(isMoment).filter(({ moment }) => moment !== "night");
     const what = [
-      ...count(stopsOn(day).filter(({ skipped }) => !skipped).length, "stop"),
+      ...count(items.filter((item) => !isMoment(item)).length, "stop"),
       ...count(new Set(booked.map(({ booking }) => booking)).size, "booking"),
     ];
     const towns = [...new Set(items.flatMap(({ town }) => town?.name ?? []))];

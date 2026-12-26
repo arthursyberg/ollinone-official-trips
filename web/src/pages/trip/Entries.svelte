@@ -13,7 +13,7 @@
   import Menu from "../../parts/Menu.svelte";
   import PhotoViewer from "../../parts/PhotoViewer.svelte";
   import Problem from "../../parts/Problem.svelte";
-  import { isMoment, mayChange, stopsOn } from "../../trip.svelte.ts";
+  import { doneOn, mayChange, stopsOn } from "../../trip.svelte.ts";
   import { typed } from "../../typed.svelte.ts";
   import { inWords } from "../../words.ts";
   import EntryForm from "./EntryForm.svelte";
@@ -53,7 +53,7 @@
     trip.days
       .map((day) => {
         const found = (entries ?? []).filter((entry) => entry.day === day.id);
-        const visited = day.items.filter((item) => isMoment(item) || !item.skipped).flatMap(({ town }) => town ?? []);
+        const visited = doneOn(day).flatMap(({ town }) => town ?? []);
         const photographed = found.flatMap(({ town }) => town ?? []).slice(0, 1);
         const towns = [...new Set((visited.length ? visited : photographed).map(({ name }) => name))];
         const did = stops

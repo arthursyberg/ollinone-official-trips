@@ -26,6 +26,7 @@ use crate::{
     guard::SignedIn,
     input::{self, Body, Rewrite, given},
     once::{Added, Once},
+    plan::{self, Plan},
     routes::days,
     town::Town,
 };
@@ -65,6 +66,7 @@ impl FromRequestParts<Arc<App>> for PhotoId {
 }
 
 #[derive(Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
 struct Entry {
     id: Uuid,
     #[sqlx(rename = "day_id")]
@@ -79,6 +81,10 @@ struct Entry {
     mine: bool,
     text: String,
     town: Option<Town>,
+    /// Of a photo, the Town it was taken in as [`Plan::taken_in`] has it, which
+    /// decides whose Postcard it is for.
+    #[sqlx(skip)]
+    taken_in: Option<Town>,
     /// Its pixels, or `null` for a note.
     #[sqlx(json(nullable))]
     photo: Option<Value>,
@@ -90,7 +96,8 @@ async fn read(
     SignedIn(user): SignedIn,
     State(app): State<Arc<App>>,
 ) -> Result<Json<Vec<Entry>>, Error> {
-    let entries = sqlx::query_as(
+    let mut now = plan::at_one_moment(&app.database).await?;
+    let mut entries: Vec<Entry> = sqlx::query_as(
         "SELECT entries.id, day_id, stop_id, text, town,
              username AS author,
              CASE WHEN author_id IS NULL THEN 'hub' WHEN username IS NULL THEN 'trip' END AS left,
@@ -105,8 +112,12 @@ async fn read(
     )
     .bind(trip)
     .bind(&user.id)
-    .fetch_all(&app.database)
+    .fetch_all(&mut *now)
     .await?;
+    let plan = Plan::read(&mut now, trip, false).await?;
+    for entry in entries.iter_mut().filter(|entry| entry.photo.is_some()) {
+        entry.taken_in = plan.taken_in(entry.town, entry.stop, entry.day);
+    }
     Ok(Json(entries))
 }
 

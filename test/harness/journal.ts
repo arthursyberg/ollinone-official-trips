@@ -11,6 +11,8 @@ export interface Entry {
   left: "trip" | "hub" | null;
   mine: boolean;
   town: { name: string } | null;
+  /** The Town a photo was taken in, as far as anyone can tell. */
+  takenIn: { name: string } | null;
   text: string;
   photo: { width: number; height: number } | null;
 }

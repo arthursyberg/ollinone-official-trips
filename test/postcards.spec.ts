@@ -64,6 +64,11 @@ test("an untouched card takes the photos that the Journal has of its Town", asyn
   await maine.photo(nora, three);
   const photos = Object.fromEntries((await postcards(maine, nora)).map((card) => [card.town.name, card.photos]));
   expect(photos).toEqual({ Portland: [], Bristol: [third], Camden: [first, second], Stonington: [] });
+  // The Journal says it of each, and nothing of a note.
+  await maine.note(nora, two, "Fog");
+  expect((await maine.journal(nora)).map(({ takenIn }) => takenIn?.name)).toEqual([
+    ...["Camden", "Bristol", undefined, "Camden", undefined],
+  ]);
   // No more than the name has letters.
   for (let i = 0; i < 6; i++) await maine.photo(nora, one, { town: towns.camden });
   expect((await postcards(maine, nora)).find(({ town }) => town.name === "Camden")!.photos).toHaveLength(6);

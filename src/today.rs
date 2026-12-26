@@ -109,8 +109,8 @@ impl Way {
         };
         let bookings: Vec<&Booking> = plan.bookings.iter().filter(concerns).collect();
         let place = |item: &Item| match item {
-            Item::Stop(stop) => stop.town.filter(|_| !stop.skipped),
             Item::Moment(moment) => place_of(moment, &bookings),
+            Item::Stop(_) => item.town(),
         };
         let mut last = None;
         let mut days = Vec::with_capacity(plan.days.len());

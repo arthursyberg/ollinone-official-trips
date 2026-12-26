@@ -84,6 +84,9 @@ export const isMoment = (item: Item): item is Moment => "booking" in item;
 /** The Stops on a Day, without its Bookings. */
 export const stopsOn = ({ items }: Day): Stop[] => items.filter((item): item is Stop => !isMoment(item));
 
+/** Everything on a Day but for skipped Stops. */
+export const doneOn = ({ items }: Day): Item[] => items.filter((item) => isMoment(item) || !item.skipped);
+
 export interface Day {
   id: string;
   /** From 1. It changes when Days before it are added or removed, and so does the date. */

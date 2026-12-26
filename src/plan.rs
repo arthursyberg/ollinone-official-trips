@@ -46,6 +46,16 @@ pub enum Item {
     Moment(Moment),
 }
 
+impl Item {
+    /// The Town that it brings the Trip to. A Stop that was skipped brings it nowhere.
+    pub fn town(&self) -> Option<Town> {
+        match self {
+            Self::Stop(stop) => stop.town.filter(|_| !stop.skipped),
+            Self::Moment(moment) => moment.town,
+        }
+    }
+}
+
 /// What of a Booking happens on a Day.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -154,5 +164,23 @@ impl Plan {
             bookings,
             travelers,
         })
+    }
+
+    /// The Town a photo in the Journal was taken in: the one it has of its own,
+    /// or else that of its Stop, or that of its Day if there is only one.
+    pub fn taken_in(&self, own: Option<Town>, stop: Option<Uuid>, day: Uuid) -> Option<Town> {
+        let day = self.days.iter().find(|found| found.id == day)?;
+        let of_stop = || {
+            day.items.iter().find_map(|item| match item {
+                Item::Stop(found) if Some(found.id) == stop => found.town,
+                _ => None,
+            })
+        };
+        let of_day = || {
+            let mut towns = day.items.iter().filter_map(Item::town);
+            let first = towns.next()?;
+            towns.all(|town| town == first).then_some(first)
+        };
+        own.or_else(of_stop).or_else(of_day)
     }
 }

@@ -18,7 +18,7 @@
   import Problem from "../../parts/Problem.svelte";
   import { frontOf, type Postcard } from "../../postcards.ts";
   import { Texts } from "../../texts.svelte.ts";
-  import { stopsOn, type OpenTrip } from "../../trip.svelte.ts";
+  import type { OpenTrip } from "../../trip.svelte.ts";
   import { at } from "../../today.ts";
   import NotSaved from "./NotSaved.svelte";
 
@@ -57,12 +57,7 @@
   const load = () =>
     loading.make(async () => {
       const entries = (await api<Entry[]>("GET", `/api/trips/${trip.id}/journal`)).filter(isPhoto);
-      const stops = trip.days.flatMap(stopsOn);
-      const days = trip.days.filter(({ number }) => card.days.includes(number)).map(({ id }) => id);
-      const isFromHere = (entry: Entry) => {
-        const place = entry.town ?? stops.find(({ id }) => id === entry.stop)?.town;
-        return place ? place.id === town.id : days.includes(entry.day);
-      };
+      const isFromHere = ({ takenIn }: Entry) => takenIn?.id === town.id;
       // Those from this Town first.
       photos = entries.toSorted((a, b) => Number(isFromHere(b)) - Number(isFromHere(a)));
     });

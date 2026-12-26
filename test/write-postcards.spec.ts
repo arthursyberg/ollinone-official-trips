@@ -140,6 +140,24 @@ test("one photo fills the card, several fill the letters, and none leaves the le
   await expect(viewer(page).getByText("The photos show: Sails on the bay")).toBeVisible();
 });
 
+test("photos to choose from start with those that Trips would take", async ({ signIn, open, clock }) => {
+  const nora = await signIn("Nora");
+  const maine = await coast(nora);
+  const [, , three, four] = maine.days as [string, string, string, string];
+  await maine.stop(three, "Sea glass", { town: towns.stonington });
+  // Day 3 has two Towns, so nobody can tell where this one was taken.
+  await maine.photo(nora, three, { text: "A gull" });
+  await maine.photo(nora, four, { text: "Pie", town: towns.camden });
+  await clock.set(AFTER);
+  const page = await open(nora, `${maine.page}/postcards`);
+  await card(page, "Camden").click();
+  await button(viewer(page), "Write this postcard").click();
+  await expect(form(page).getByRole("checkbox")).toHaveCount(2);
+  await expect(form(page).getByRole("checkbox").first()).toHaveAccessibleName(/Pie/);
+  await expect(form(page).getByRole("checkbox").first()).toBeChecked();
+  await expect(form(page).getByRole("checkbox").last()).not.toBeChecked();
+});
+
 test("a photo that is added on a card joins the Journal", async ({ signIn, open, clock }) => {
   const nora = await signIn("Nora");
   const maine = await coast(nora);

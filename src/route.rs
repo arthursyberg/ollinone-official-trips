@@ -63,11 +63,7 @@ impl Route {
 
         for day in &plan.days {
             for item in &day.items {
-                let town = match item {
-                    Item::Stop(stop) if stop.skipped => continue,
-                    Item::Stop(stop) => stop.town,
-                    Item::Moment(moment) => moment.town,
-                };
+                let town = item.town();
                 match item {
                     Item::Moment(Moment { booking, moment, .. }) if flights.contains_key(booking) => match moment {
                         Which::Start => {

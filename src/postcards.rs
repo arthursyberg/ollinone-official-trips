@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     letters::{self, Photo},
-    plan::{Item, Plan},
+    plan::Plan,
     route::{Route, Visited},
     town::Town,
 };
@@ -137,38 +137,29 @@ fn untouched_from(visited: &Visited, there: &[Described]) -> Postcard {
     }
 }
 
-/// The photos in the Journal by where they were taken: the Town each has, or
-/// else that of its Stop, or that of its Day if there is only one.
+/// The entry of a photo: its id, its Day, its Stop, its own Town, and what it shows.
+type Taken = (Uuid, Uuid, Option<Uuid>, Option<Town>, String);
+
+/// The photos in the Journal by the Town they were taken in.
 async fn photos_by_town(
     now: &mut Transaction<'_, Postgres>,
     trip: Uuid,
     plan: &Plan,
 ) -> sqlx::Result<HashMap<Town, Vec<Described>>> {
-    let photos: Vec<(Uuid, Uuid, Option<Town>, String)> = sqlx::query_as(
-        "SELECT entries.id, entries.day_id, coalesce(entries.town, stops.town), text
-         FROM entries JOIN days ON days.id = entries.day_id LEFT JOIN stops ON stops.id = stop_id
-         WHERE entries.trip_id = $1 AND photo IS NOT NULL ORDER BY days.position, entries.made",
+    let photos: Vec<Taken> = sqlx::query_as(
+        "SELECT entries.id, day_id, stop_id, town, text FROM entries JOIN days ON days.id = day_id
+         WHERE entries.trip_id = $1 AND photo IS NOT NULL ORDER BY days.position, made",
     )
     .bind(trip)
     .fetch_all(&mut **now)
     .await?;
     let mut by_town: HashMap<Town, Vec<Described>> = HashMap::new();
-    for (id, day, town, text) in photos {
-        if let Some(town) = town.or_else(|| only_town_on(plan, day)) {
+    for (id, day, stop, own, text) in photos {
+        if let Some(town) = plan.taken_in(own, stop, day) {
             by_town.entry(town).or_default().push((Photo { id, day }, text));
         }
     }
     Ok(by_town)
-}
-
-fn only_town_on(plan: &Plan, day: Uuid) -> Option<Town> {
-    let day = plan.days.iter().find(|found| found.id == day)?;
-    let mut towns = day.items.iter().filter_map(|item| match item {
-        Item::Stop(stop) => stop.town.filter(|_| !stop.skipped),
-        Item::Moment(moment) => moment.town,
-    });
-    let first = towns.next()?;
-    towns.all(|town| town == first).then_some(first)
 }
 
 /// Puts these photos on a card, in this order, and takes off the others. What
