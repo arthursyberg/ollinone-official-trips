@@ -1,40 +1,69 @@
+import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { expect, test } from "./harness/index.ts";
 
 /**
  * Every kind of person against every route, by the status they get. A new
- * route needs a line here, and a new kind of person a column.
+ * route needs a line here, and a new kind of person a column. For routes about
+ * a Trip, `user` has no access to it.
  */
-type Person = "stranger" | "user";
+type Person = "stranger" | "user" | "owner";
 type Row = Record<Person, number> & { body?: unknown };
 
 const routes: Record<string, Row> = {
-  "GET /api/me": { stranger: 401, user: 200 },
+  "GET /api/me": { stranger: 401, user: 200, owner: 200 },
+  "GET /api/trips": { stranger: 401, user: 200, owner: 200 },
+  "POST /api/trips": { stranger: 401, user: 201, owner: 201, body: { name: "Bath" } },
+  "GET /api/trips/{trip}": { stranger: 401, user: 404, owner: 200 },
+  "PUT /api/trips/{trip}/start": { stranger: 401, user: 404, owner: 204, body: { startsOn: "2026-09-12" } },
+  "PATCH /api/trips/{trip}/look": { stranger: 401, user: 404, owner: 204, body: { colors: "plum" } },
+  "POST /api/trips/{trip}/days": { stranger: 401, user: 404, owner: 201, body: { before: null } },
+  "DELETE /api/trips/{trip}/days/{day}": { stranger: 401, user: 404, owner: 204 },
 };
 
 /** Routes anyone on the internet reaches. The spec has the whole list. */
 const open: Record<string, Row> = {
-  "GET /healthz": { stranger: 200, user: 200 },
-  "GET /signed-out": { stranger: 200, user: 200 },
-  "GET /auth/sign-in": { stranger: 303, user: 303 },
-  "GET /auth/callback": { stranger: 303, user: 303 },
-  "POST /auth/sign-out": { stranger: 200, user: 200, body: { everywhere: false } },
-  "POST /ollinone/notices": { stranger: 401, user: 401, body: {} },
+  "GET /healthz": { stranger: 200, user: 200, owner: 200 },
+  "GET /signed-out": { stranger: 200, user: 200, owner: 200 },
+  "GET /auth/sign-in": { stranger: 303, user: 303, owner: 303 },
+  "GET /auth/callback": { stranger: 303, user: 303, owner: 303 },
+  "POST /auth/sign-out": { stranger: 200, user: 200, owner: 200, body: { everywhere: false } },
+  "POST /ollinone/notices": { stranger: 401, user: 401, owner: 401, body: {} },
 };
 
 for (const [route, { body, ...statuses }] of Object.entries({ ...routes, ...open })) {
   const [method, path] = route.split(" ") as [string, string];
   test(`who gets what from ${route}`, async ({ stranger, signIn }) => {
-    const people: Record<Person, APIRequestContext> = { stranger, user: (await signIn("ana")).api };
+    const [user, owner] = [(await signIn("ana")).api, (await signIn("ben")).api];
+    const people: Record<Person, APIRequestContext> = { stranger, user, owner };
+    const { id: trip } = await (await owner.post("/api/trips", { data: { name: "Maine", days: 2 } })).json();
+    const { days } = await (await owner.get(`/api/trips/${trip}`)).json();
+    const ask = (api: APIRequestContext, trip: string, body: unknown) => {
+      const real = path.replace("{trip}", trip).replace("{day}", days[0].id);
+      return api.fetch(real, { method, data: body, maxRedirects: 0 });
+    };
+    // The Owner comes last, as they may change what the others ask for.
     for (const [person, api] of Object.entries(people)) {
-      const response = await api.fetch(path, { method, data: body, maxRedirects: 0 });
+      const response = await ask(api, trip, body);
       expect(response.status(), person).toBe(statuses[person as Person]);
       if (response.status() === 401 && path.startsWith("/api/")) {
         expect(await response.json(), person).toEqual({ error: "signed_out" });
       }
+      if (response.status() === 404) {
+        // Exactly like a Trip that doesn't exist, whatever else is wrong with the request.
+        const nothing = await answer(await ask(api, randomUUID(), body));
+        expect(await answer(response), person).toEqual(nothing);
+        expect(await answer(await ask(api, trip, "nonsense")), person).toEqual(nothing);
+      }
     }
   });
+}
+
+/** All that an answer tells. */
+async function answer(response: APIResponse) {
+  const { date, ...headers } = response.headers();
+  return { status: response.status(), headers, body: await response.text() };
 }
 
 test("every route of the server has a line here", () => {

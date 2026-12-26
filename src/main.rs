@@ -1,5 +1,6 @@
 //! Trips, an App for OllinOne Hubs. `app.rs` has the map of its routes.
 
+mod access;
 mod app;
 mod clock;
 mod config;
@@ -7,6 +8,8 @@ mod database;
 mod error;
 mod guard;
 mod hub;
+mod input;
+mod look;
 mod routes;
 mod sessions;
 mod users;

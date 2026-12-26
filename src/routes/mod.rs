@@ -3,9 +3,11 @@
 //! test/permissions.spec.ts, which fails without it.
 
 pub mod auth;
+pub mod days;
 pub mod health;
 pub mod me;
 pub mod notices;
 pub mod pages;
 #[cfg(feature = "test-clock")]
 pub mod test_clock;
+pub mod trips;

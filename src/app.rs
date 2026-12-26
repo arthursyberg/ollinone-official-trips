@@ -56,7 +56,9 @@ pub fn router(app: Arc<App>) -> Router {
     // A new route goes here, behind the session.
     let signed_in = Router::new()
         .merge(routes::me::routes())
+        .merge(routes::days::routes())
         .merge(routes::pages::routes())
+        .merge(routes::trips::routes())
         .layer(session);
 
     // Anyone on the internet reaches these. The spec has the whole list, so
