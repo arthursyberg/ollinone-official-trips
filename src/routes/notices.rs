@@ -43,6 +43,7 @@ async fn notice(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) ->
             return Ok(StatusCode::BAD_REQUEST);
         };
         users::erase(&app.database, &subject).await?;
+        app.live.anything_changed();
         tracing::info!("erased a User the Hub deleted");
     }
     // Confirms a kind that Trips doesn't know too, or the Hub would keep sending it.

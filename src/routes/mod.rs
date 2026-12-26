@@ -4,6 +4,7 @@
 
 pub mod auth;
 pub mod days;
+pub mod events;
 pub mod health;
 pub mod me;
 pub mod notices;

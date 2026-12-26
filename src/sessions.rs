@@ -18,6 +18,7 @@ use sqlx::PgPool;
 use crate::{
     clock::Clock,
     hub::{Hub, NotRenewed, SIGN_IN_LASTS, Tokens},
+    live::Live,
     users::{self, User},
 };
 
@@ -25,6 +26,7 @@ pub struct Sessions {
     database: PgPool,
     hub: Arc<Hub>,
     clock: Arc<Clock>,
+    live: Arc<Live>,
     renewing: Mutex<HashMap<Id, Shared<BoxFuture<'static, Renewal>>>>,
 }
 
@@ -52,11 +54,12 @@ enum Renewal {
 }
 
 impl Sessions {
-    pub fn new(database: PgPool, hub: Arc<Hub>, clock: Arc<Clock>) -> Arc<Self> {
+    pub fn new(database: PgPool, hub: Arc<Hub>, clock: Arc<Clock>, live: Arc<Live>) -> Arc<Self> {
         Arc::new(Self {
             database,
             hub,
             clock,
+            live,
             renewing: Mutex::default(),
         })
     }
@@ -87,25 +90,28 @@ impl Sessions {
         Ok(cookie)
     }
 
-    /// Finds whose session a cookie opens, renewing it at the Hub if it's due.
-    pub async fn check(self: &Arc<Self>, cookie: &str) -> anyhow::Result<Standing> {
-        let id = id(cookie);
+    /// Finds whose session a cookie opens, and when it is due for renewal.
+    pub async fn find(&self, cookie: &str) -> sqlx::Result<Option<(User, DateTime<Utc>)>> {
         let found: Option<(String, String, DateTime<Utc>)> = sqlx::query_as(
             "SELECT users.id, users.username, sessions.renew_at
              FROM sessions JOIN users ON users.id = sessions.user_id
              WHERE sessions.id = $1",
         )
-        .bind(id)
+        .bind(id(cookie))
         .fetch_optional(&self.database)
         .await?;
-        let Some((user_id, username, renew_at)) = found else {
+        Ok(found.map(|(id, username, renew_at)| (User { id, username }, renew_at)))
+    }
+
+    /// Finds whose session a cookie opens, renewing it at the Hub if it's due.
+    pub async fn check(self: &Arc<Self>, cookie: &str) -> anyhow::Result<Standing> {
+        let Some((user, renew_at)) = self.find(cookie).await? else {
             return Ok(Standing::SignedOut);
         };
-        let user = User { id: user_id, username };
         if self.clock.now() < renew_at {
             return Ok(Standing::SignedIn { user, renewed: false });
         }
-        Ok(match self.renew(id).await {
+        Ok(match self.renew(id(cookie)).await {
             Renewal::Done => Standing::SignedIn { user, renewed: true },
             Renewal::SignedOut => Standing::SignedOut,
             Renewal::Refused => Standing::Refused,
@@ -172,6 +178,7 @@ impl Sessions {
                     .bind(id)
                     .execute(&self.database)
                     .await?;
+                self.live.check_listeners();
                 Ok(Renewal::Refused)
             }
             Err(NotRenewed::Unavailable(error)) => {
@@ -188,6 +195,7 @@ impl Sessions {
             .fetch_optional(&self.database)
             .await?;
         if let Some((refresh_token,)) = ended {
+            self.live.check_listeners();
             let hub = self.hub.clone();
             // The User is out already, and needn't wait for the Hub to hear of it.
             tokio::spawn(async move {
@@ -210,6 +218,7 @@ impl Sessions {
         .bind(id)
         .fetch_all(&self.database)
         .await?;
+        self.live.check_listeners();
         Ok(ended
             .into_iter()
             .find(|(of, _)| *of == id)

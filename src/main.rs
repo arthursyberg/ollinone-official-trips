@@ -9,6 +9,7 @@ mod error;
 mod guard;
 mod hub;
 mod input;
+mod live;
 mod look;
 mod order;
 mod routes;
@@ -41,7 +42,7 @@ async fn main() -> anyhow::Result<()> {
     // fails, exiting makes the Hub put the earlier version and its data back.
     let migrated = tokio::spawn(database::migrate(app.clone()));
     let (stop, stopping) = tokio::sync::oneshot::channel();
-    let server = axum::serve(listener, app::router(app)).with_graceful_shutdown(async {
+    let server = axum::serve(listener, app::router(app.clone())).with_graceful_shutdown(async {
         stopping.await.ok();
     });
     let mut server = tokio::spawn(server.into_future());
@@ -54,7 +55,8 @@ async fn main() -> anyhow::Result<()> {
         () = asked_to_stop() => {}
     }
     stop.send(()).ok();
-    // Whatever is still open by then, such as a page waiting for changes, is cut off.
+    app.live.stop();
+    // Whatever is still open by then is cut off.
     time::timeout(STOPPING, server).await.ok();
     Ok(())
 }

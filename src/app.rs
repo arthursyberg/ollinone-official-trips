@@ -9,7 +9,7 @@ use axum::{Router, middleware};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower_http::compression::CompressionLayer;
 
-use crate::{clock::Clock, config::Config, guard, hub::Hub, routes, sessions::Sessions};
+use crate::{clock::Clock, config::Config, guard, hub::Hub, live::{self, Live}, routes, sessions::Sessions};
 
 /// Everything a route may need.
 pub struct App {
@@ -17,6 +17,7 @@ pub struct App {
     pub clock: Arc<Clock>,
     pub database: PgPool,
     pub hub: Arc<Hub>,
+    pub live: Arc<Live>,
     pub sessions: Arc<Sessions>,
     started: AtomicBool,
 }
@@ -29,12 +30,14 @@ impl App {
             .connect_lazy(&config.database_url)?;
         let clock = Arc::new(Clock::default());
         let hub = Arc::new(Hub::new(&config)?);
+        let live = Live::new();
         Ok(Self {
-            sessions: Sessions::new(database.clone(), hub.clone(), clock.clone()),
+            sessions: Sessions::new(database.clone(), hub.clone(), clock.clone(), live.clone()),
             config,
             clock,
             database,
             hub,
+            live,
             started: AtomicBool::new(false),
         })
     }
@@ -49,6 +52,7 @@ impl App {
 }
 
 pub fn router(app: Arc<App>) -> Router {
+    let changes = middleware::from_fn_with_state(app.clone(), live::changes);
     let session = middleware::from_fn_with_state(app.clone(), guard::session);
     let own_pages = middleware::from_fn_with_state(app.clone(), guard::own_pages);
     let started = middleware::from_fn_with_state(app.clone(), guard::started);
@@ -57,10 +61,12 @@ pub fn router(app: Arc<App>) -> Router {
     let signed_in = Router::new()
         .merge(routes::me::routes())
         .merge(routes::days::routes())
+        .merge(routes::events::routes())
         .merge(routes::pages::routes())
         .merge(routes::people::routes())
         .merge(routes::stops::routes())
         .merge(routes::trips::routes())
+        .layer(changes)
         .layer(session);
 
     // Anyone on the internet reaches these. The spec has the whole list, so
