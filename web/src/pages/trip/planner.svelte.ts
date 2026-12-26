@@ -1,6 +1,6 @@
 import { tick } from "svelte";
 import { Attempt } from "../../attempt.svelte.ts";
-import { mayChange, type OpenTrip, type Stop } from "../../trip.svelte.ts";
+import { isMoment, mayChange, type Item, type OpenTrip, type Stop } from "../../trip.svelte.ts";
 
 /** A Day by its id, or `null` for the Ideas. */
 type DayId = string | null;
@@ -14,12 +14,16 @@ interface Place {
 /** How near a finger comes to the edge of the screen, in pixels, before the page scrolls along. */
 const SCROLLS_WITHIN = 72;
 
+/** What something on a Day is sorted by. */
+const timeOf = (item: Item) => (isMoment(item) ? item.sortedBy : item.time);
+
 /**
  * Moves Stops, by buttons and by dragging, and knows which dialog about one is
  * open. The plan has one, for all that is on it.
  *
  * Dragging looks for `data-day` on what a Stop can be dropped on, which is a
- * Day's id or empty for the Ideas, and in it for `data-stop` on every row.
+ * Day's id or empty for the Ideas, and in it for `data-stop` on every row that
+ * has a place there, a Booking's too.
  */
 export class Planner {
   /** What is being written: a Stop there is, or a new one for a Day or the Ideas. */
@@ -47,15 +51,19 @@ export class Planner {
     return mayChange(this.open.trip!);
   }
 
-  #items(day: DayId): Stop[] {
+  /** What has a place there. A night of a stay has none, as it always comes last. */
+  #items(day: DayId): Item[] {
     const { days, ideas } = this.open.trip!;
-    return day === null ? ideas : (days.find(({ id }) => id === day)?.items ?? []);
+    if (day === null) return ideas;
+    const items = days.find(({ id }) => id === day)?.items ?? [];
+    return items.filter((item) => !isMoment(item) || item.moment !== "night");
   }
 
   /** The Stop or Idea with this id, as it is now. */
   find(id: string): Stop | undefined {
     const { days, ideas } = this.open.trip!;
-    return [...days.flatMap(({ items }) => items), ...ideas].find((stop) => stop.id === id);
+    return [...days.flatMap(({ items }) => items), ...ideas].find((item) => item.id === id && !isMoment(item)) as
+      Stop | undefined;
   }
 
   dayOf(stop: Stop): DayId {
@@ -71,8 +79,8 @@ export class Planner {
     if (day === null) return { day, index: others.length };
     const { time } = stop;
     if (!time) return { day, index };
-    const first = others.findLastIndex((other) => other.time && other.time < time) + 1;
-    const later = others.findIndex((other) => other.time && other.time > time);
+    const first = others.findLastIndex((other) => (timeOf(other) ?? time) < time) + 1;
+    const later = others.findIndex((other) => (timeOf(other) ?? time) > time);
     return { day, index: Math.min(Math.max(index, first), later < 0 ? others.length : later) };
   }
 
@@ -128,8 +136,9 @@ export class Planner {
     const { days } = this.open.trip!;
     const day = days.find(({ id }) => id === this.dayOf(stop));
     if (!day) return `${stop.name} is now in Ideas.`;
-    const index = day.items.findIndex(({ id }) => id === stop.id);
-    return `${stop.name} is now ${index + 1} of ${day.items.length} on Day ${day.number}.`;
+    const items = this.#items(day.id);
+    const index = items.findIndex(({ id }) => id === stop.id);
+    return `${stop.name} is now ${index + 1} of ${items.length} on Day ${day.number}.`;
   }
 
   skip = (stop: Stop, skipped: boolean) =>

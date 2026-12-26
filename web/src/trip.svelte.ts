@@ -18,13 +18,69 @@ export interface Stop {
   skipped: boolean;
 }
 
+export type Kind = "flight" | "train" | "stay" | "car" | "restaurant" | "ticket";
+
+/** Something booked, on its real dates. What of it is on a Day is a `Moment`. */
+export interface Booking {
+  id: string;
+  kind: Kind;
+  name: string;
+  startsOn: string;
+  /** As the clocks there show it, as is `endTime`. */
+  startTime: string | null;
+  /** None for what has no end, such as a table in a restaurant. */
+  endsOn: string | null;
+  endTime: string | null;
+  address: string;
+  town: Town | null;
+  /** Where it arrives or is returned, if someone said so. */
+  endAddress: string;
+  endTown: Town | null;
+  /** Why someone should look whether it is still right. */
+  check: { moved: number; outside: boolean } | null;
+  /** Not there for a Viewer who isn't a Traveler. */
+  private: {
+    confirmation: string;
+    /** The ids of the Travelers it is for. */
+    travelers: string[];
+    files: BookingFile[];
+  } | null;
+}
+
+export interface BookingFile {
+  id: string;
+  name: string;
+  /** Its media type, by what is in it. */
+  type: string;
+  /** In bytes. */
+  size: number;
+}
+
+/** What of a Booking happens on a Day. */
+export interface Moment {
+  /** For a night, that of the Booking. */
+  id: string;
+  /** The Booking's id. */
+  booking: string;
+  moment: "start" | "night" | "end";
+  time: string | null;
+  /** What it is sorted by: its time, unless it lands earlier by the clock than it left. */
+  sortedBy: string | null;
+  address: string;
+  town: Town | null;
+}
+
+export type Item = Stop | Moment;
+
+export const isMoment = (item: Item): item is Moment => "booking" in item;
+
 export interface Day {
   id: string;
   /** From 1. It changes when Days before it are added or removed, and so does the date. */
   number: number;
   date: string | null;
-  /** Everything on it, in one order. What has a time is in order of time. */
-  items: Stop[];
+  /** Everything on it, in one order. What has a time is in order of time, and the nights come last. */
+  items: Item[];
 }
 
 /** What a User is to a Trip. */
@@ -40,13 +96,19 @@ export interface Trip {
   ideas: Stop[];
   /** What the User who is signed in is to it. */
   role: Role;
+  /** Whether that User is a Traveler. */
+  traveling: boolean;
+  /** In order of time, on a Day or not. */
+  bookings: Booking[];
+  /** Who is going, for those who may see whom a Booking is for. */
+  travelers: { id: string; username: string }[] | null;
 }
 
 /** Whether the signed-in User may change the Trip. Leave out every control that they can't use. */
 export const mayChange = ({ role }: Pick<Trip, "role">) => role !== "viewer";
 
 /** A Trip as the list of them has it, with only the number of Days. */
-export type ListedTrip = Omit<Trip, "days" | "ideas"> & { days: number };
+export type ListedTrip = Omit<Trip, "days" | "ideas" | "bookings" | "travelers"> & { days: number };
 
 /** The most Days a Trip can have. */
 export const MOST_DAYS = 366;

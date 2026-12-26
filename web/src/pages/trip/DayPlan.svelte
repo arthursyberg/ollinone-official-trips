@@ -2,7 +2,8 @@
 <script lang="ts">
   import { long } from "../../dates.svelte.ts";
   import Menu from "../../parts/Menu.svelte";
-  import type { Day } from "../../trip.svelte.ts";
+  import { isMoment, type Day } from "../../trip.svelte.ts";
+  import BookingRow from "./BookingRow.svelte";
   import type { Planner } from "./planner.svelte.ts";
   import Rows from "./Rows.svelte";
   import StopRow from "./StopRow.svelte";
@@ -33,7 +34,7 @@
             <button onclick={onremove}>
               <span>
                 Remove Day {day.number}
-                {#if day.items.length}<span class="quiet stays">Its stops go to Ideas</span>{/if}
+                {#if !day.items.every(isMoment)}<span class="quiet stays">Its stops go to Ideas</span>{/if}
               </span>
             </button>
           {/if}
@@ -41,7 +42,13 @@
       </span>{/if}
   </header>
   <Rows items={day.items} day={day.id} {planner} empty="Nothing planned yet">
-    {#snippet row(stop)}<StopRow {stop} {planner} />{/snippet}
+    {#snippet row(item)}
+      {#if isMoment(item)}
+        <BookingRow moment={item} date={day.date} {planner} />
+      {:else}
+        <StopRow stop={item} {planner} />
+      {/if}
+    {/snippet}
   </Rows>
   {#if planner.allowed}
     <button class="soft" onclick={() => (planner.writing = { day: day.id })}>Add a stop</button>

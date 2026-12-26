@@ -1,15 +1,15 @@
 <!-- What is on a Day, or the Ideas, in order, with a line where a dragged Stop would go. -->
-<script lang="ts">
+<script lang="ts" generics="Shown extends Item">
   import type { Snippet } from "svelte";
-  import type { Stop } from "../../trip.svelte.ts";
+  import { isMoment, type Item } from "../../trip.svelte.ts";
   import type { Planner } from "./planner.svelte.ts";
 
   interface Props {
-    items: Stop[];
+    items: Shown[];
     /** The Day's id, or `null` for the Ideas. */
     day: string | null;
     planner: Planner;
-    row: Snippet<[Stop]>;
+    row: Snippet<[Shown]>;
     /** Said while there is nothing. */
     empty: string;
   }
@@ -22,7 +22,14 @@
   {#if items.length}
     <ol class="rows">
       {#each items as item (item.id)}
-        <li data-stop={item.id} class={{ before: landing === item.id, held: planner.held?.stop.id === item.id }}>
+        <li
+          data-stop={isMoment(item) && item.moment === "night" ? undefined : item.id}
+          class={{
+            before: landing === item.id,
+            held: planner.held?.stop.id === item.id,
+            booked: isMoment(item),
+          }}
+        >
           {@render row(item)}
         </li>
       {/each}
@@ -45,6 +52,12 @@
 
   li {
     position: relative;
+  }
+
+  /* It has a box of its own, so it needs no line. */
+  .booked {
+    padding-block: 0.4rem;
+    border-bottom: 0;
   }
 
   .held {

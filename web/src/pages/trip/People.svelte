@@ -160,6 +160,7 @@
         </li>
       {/each}
     </ul>
+    <p class="quiet private">Whoever is going sees the confirmation numbers and files of bookings, also a viewer.</p>
 
     {#if sharing}
       <div class="adder" bind:this={adder}>
@@ -222,6 +223,10 @@
     border-color: currentColor;
     background: transparent;
     color: inherit;
+  }
+
+  .private {
+    margin: 0.6rem 0 0;
   }
 
   .adder {

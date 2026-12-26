@@ -270,8 +270,7 @@ test("a sweep leaves alone what is being uploaded", async ({ signIn, trips, cloc
   more.enqueue(new Uint8Array(Buffer.from(" and the rest")));
   more.close();
   expect((await answer).status).toBe(201);
-  const [{ size }] = (await files(nora, at)) as [{ size: number }];
-  expect(size).toBe(pdf.length + 13);
+  expect(await files(nora, at)).toMatchObject([{ size: pdf.length + 13 }]);
 });
 
 test("an upload that breaks off leaves nothing", async ({ signIn, trips, files: storage }) => {

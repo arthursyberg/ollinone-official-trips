@@ -9,8 +9,10 @@ interface Trip {
   startsOn: string | null;
   days: { id: string; number: number; date: string | null }[];
   ideas: unknown[];
+  bookings: unknown[];
+  travelers: unknown[] | null;
 }
-type Listed = Omit<Trip, "days" | "ideas"> & { days: number };
+type Listed = Omit<Trip, "days" | "ideas" | "bookings" | "travelers"> & { days: number };
 
 /** Makes a Trip and gives its address. */
 async function make(person: Person, trip: Record<string, unknown> = {}): Promise<string> {
