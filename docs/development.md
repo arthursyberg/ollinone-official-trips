@@ -91,7 +91,7 @@ An open page asks for the Trip again whenever something changes, also after its 
 
 `towns/data/` holds about 321,000 Towns and 31,000 starts of postcodes, made from GeoNames by `scripts/update-towns.mjs`. Builds and tests use only these files. To update them, run the script (it downloads about 670 MB) and commit what it writes. A Town that was once in the list stays in it, because the database keeps only its id. `towns/build.rs` packs them into the binary, where they are searched in place, so only the parts in use take memory.
 
-`test/addresses.tsv` holds addresses and their Towns, and a test fails if fewer are found than before. Raise its number when the matching gets better, and never lower it. Change the matching in `towns/src/address.rs` for a kind of address, never for one in the table, and try it on addresses that were never tried before.
+`test/addresses.tsv` holds addresses and their Towns, each with the page it was found on; a new one needs its source too. `test/addresses-unverified.tsv` holds older ones that nobody looked up, only to notice when the matching gets worse. For both, a test fails if fewer are found than before. Raise its number when the matching gets better, and never lower it. Change the matching in `towns/src/address.rs` for a kind of address, never for one in the table, and try it on addresses that were never tried before.
 
 ## Releasing
 
