@@ -2,12 +2,12 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { manifest } from "./manifest.ts";
+import { takePort, type Port } from "./ports.ts";
 import type { StandInHub } from "./stand-in-hub.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -25,24 +25,31 @@ const sandbox = [
  */
 export class Trips {
   readonly name = `trips-test-${randomBytes(6).toString("hex")}`;
-  url = "";
+  readonly url: string;
   #hub: StandInHub;
   #image: string | undefined;
   #files: string;
+  #port: Port;
   #process: ChildProcess | undefined;
   #output = "";
 
-  private constructor(hub: StandInHub, image: string | undefined) {
+  private constructor(hub: StandInHub, port: Port, image: string | undefined) {
     this.#hub = hub;
+    this.#port = port;
+    this.url = hub.appUrl = `http://trips.localhost:${port.number}`;
     this.#image = image;
     this.#files = image ? this.name : mkdtempSync(join(tmpdir(), "trips-files-"));
   }
 
   static async start(hub: StandInHub, image?: string): Promise<Trips> {
-    const trips = new Trips(hub, image);
+    const trips = new Trips(hub, await takePort(), image);
     await postgres(`CREATE DATABASE "${trips.name}"`);
-    trips.url = hub.appUrl = `http://trips.localhost:${await freePort()}`;
-    await trips.start();
+    try {
+      await trips.start();
+    } catch (error) {
+      await trips.remove();
+      throw error;
+    }
     return trips;
   }
 
@@ -52,7 +59,7 @@ export class Trips {
       ...this.#hub.environment(),
       OLLINONE_APP_URL: this.url,
       OLLINONE_POSTGRES_MAIN_URL: `${process.env.TRIPS_TEST_POSTGRES}/${this.name}?sslmode=disable`,
-      PORT: new URL(this.url).port,
+      PORT: `${this.#port.number}`,
     };
     if (this.#image) {
       this.#process = spawn("docker", [
@@ -93,14 +100,16 @@ export class Trips {
 
   /** Removes it with its data. */
   async remove() {
-    if (this.#image) {
-      execFileSync("docker", ["rm", "--force", this.name], { stdio: "ignore" });
-      execFileSync("docker", ["volume", "rm", "--force", this.#files], { stdio: "ignore" });
-    } else {
-      this.#process?.kill("SIGKILL");
-      rmSync(this.#files, { recursive: true, force: true });
-    }
+    const running = this.#process!;
+    const ended = running.exitCode === null && running.signalCode === null ? once(running, "exit") : undefined;
+    if (this.#image) execFileSync("docker", ["rm", "--force", this.name], { stdio: "ignore" });
+    else running.kill("SIGKILL");
+    // Until then it still writes files, and has its port.
+    await ended;
+    if (this.#image) execFileSync("docker", ["volume", "rm", "--force", this.#files], { stdio: "ignore" });
+    else rmSync(this.#files, { recursive: true, force: true });
     await postgres(`DROP DATABASE "${this.name}" WITH (FORCE)`);
+    await this.#port.giveBack();
   }
 
   /** What it wrote to its log. */
@@ -129,12 +138,4 @@ async function postgres(statement: string) {
   await client.connect();
   await client.query(statement);
   await client.end();
-}
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
 }

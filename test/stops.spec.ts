@@ -342,6 +342,8 @@ test("Stops moved while their Day is removed are all kept", async ({ signIn }) =
 });
 
 test("a Trip holds 2,000 Stops at most", async ({ signIn }) => {
+  // Each takes a request.
+  test.slow();
   const plan = await Plan.start(await signIn("ana"));
   for (let i = 0; i < 40; i++) await Promise.all(Array.from({ length: 50 }, () => plan.add(null, "Idea")));
   const refused = await plan.ask("POST", "/stops", { day: null, name: "One more" });

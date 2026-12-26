@@ -20,9 +20,9 @@ const backgrounds = [
   ...["Scallops", "Slanted stripes", "Arches", "Steps", "Half circles"],
 ];
 
-test("any color set goes with any background, which gives 80 Looks", async ({ signIn, open }) => {
-  const page = await open(await signIn("ana"), "/parts/looks");
-  for (const [set, [ground, second, shape]] of Object.entries(sets)) {
+for (const [set, [ground, second, shape]] of Object.entries(sets)) {
+  test(`${set} goes with any background, which gives 10 Looks`, async ({ signIn, open }) => {
+    const page = await open(await signIn("ana"), "/parts/looks");
     const seen = new Set<string>();
     for (const background of backgrounds) {
       const look = `${set}, ${background}`;
@@ -31,9 +31,9 @@ test("any color set goes with any background, which gives 80 Looks", async ({ si
       for (const share of shares) expect(share, look).toBeGreaterThan(0.02);
       seen.add(shares.join());
     }
-    expect(seen.size, `different backgrounds in ${set}`).toBe(10);
-  }
-});
+    expect(seen.size, "different backgrounds").toBe(10);
+  });
+}
 
 test("every font comes from Trips itself", async ({ signIn, open }) => {
   const page = await open(await signIn("ana"), "/parts?name=Maine");

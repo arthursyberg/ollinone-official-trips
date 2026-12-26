@@ -230,7 +230,6 @@ test("someone else's Trip looks like one that doesn't exist", async ({ signIn, o
 });
 
 test("every page of making a Trip fits every screen", async ({ signIn, open }) => {
-  test.slow();
   const ana = await signIn("ana");
   const longest = "Three weeks through Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch!!";
   const address = await make(ana, { name: longest, days: 12, startsOn: "2026-06-10" });
