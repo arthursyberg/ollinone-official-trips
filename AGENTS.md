@@ -2,6 +2,8 @@
 
 Trips is an App for the OllinOne Hub: a household plans a trip together, then keeps it as a lasting memory. The spec is [issue 1](https://github.com/arthursyberg/ollinone-official-trips/issues/1), and the tickets are its sub-issues.
 
+**No building starts until the maintainer says so.**
+
 ## Room to change
 
 The spec, tickets and designs are a starting point, not a contract. If you are a subagent, this applies to you too. If you start subagents, pass it on to them.
