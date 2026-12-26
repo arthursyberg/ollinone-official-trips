@@ -26,6 +26,8 @@ export class Planner {
   writing = $state<{ stop: Stop } | { day: DayId }>();
   /** The Stop that gets another Day. */
   choosing = $state<Stop>();
+  /** The Stop or Idea to delete, once that is confirmed. */
+  deleting = $state<Stop>();
   /** What just happened, for who can't see it. */
   said = $state("");
   /** What is being dragged, and where the pointer is. */
@@ -100,11 +102,29 @@ export class Planner {
       this.choosing = undefined;
       await tick();
       this.said = this.#whereIs(stop);
-      if (day !== from) document.getElementById(from ? `day-${from}` : "ideas")?.focus({ preventScroll: true });
+      if (day !== from) this.#goOnFrom(from);
     });
   }
 
+  /** Deletes a Stop or an Idea for good. It is no failure if someone else was faster. */
+  remove(stop: Stop, attempt: Attempt) {
+    const from = this.dayOf(stop);
+    return attempt.make(async () => {
+      await this.open.change("DELETE", `/stops/${stop.id}`);
+      this.deleting = undefined;
+      await tick();
+      this.said = this.#whereIs(stop);
+      this.#goOnFrom(from);
+    });
+  }
+
+  /** Gives the keyboard the title of a Day or of the Ideas, when the row it was on is gone. */
+  #goOnFrom(day: DayId) {
+    document.getElementById(day ? `day-${day}` : "ideas")?.focus({ preventScroll: true });
+  }
+
   #whereIs(stop: Stop): string {
+    if (!this.find(stop.id)) return `${stop.name} is deleted.`;
     const { days } = this.open.trip!;
     const day = days.find(({ id }) => id === this.dayOf(stop));
     if (!day) return `${stop.name} is now in Ideas.`;

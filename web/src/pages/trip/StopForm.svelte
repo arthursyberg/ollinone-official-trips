@@ -31,18 +31,28 @@
     return { name: stop?.name ?? "", note: stop?.note ?? "" };
   }
 
-  /** The Day a new one was for went to the Ideas with all it had, so this goes there too. */
-  const removed = $derived(!stop && day !== null && !open.trip!.days.some(({ id }) => id === day));
+  /** Someone deleted it meanwhile, so this adds it as a new one. */
+  const deleted = $derived(!!stop && !planner.find(stop.id));
+  // svelte-ignore state_referenced_locally
+  let home = $state(day);
+  // Where it is, or was when it was deleted.
+  $effect.pre(() => {
+    if (!deleted) home = day;
+  });
+  /** The Day a new one is for went to the Ideas with all it had, so this goes there too. */
+  const removed = $derived((!stop || deleted) && home !== null && !open.trip!.days.some(({ id }) => id === home));
+  /** What it was for is gone, but it can still be added. */
+  const homeless = $derived((removed || deleted) && planner.allowed && !open.gone);
   const title = $derived.by(() => {
-    if (stop) return day ? "Edit this stop" : "Edit this idea";
-    const number = open.trip!.days.find(({ id }) => id === day)?.number;
+    if (stop && !deleted) return day ? "Edit this stop" : "Edit this idea";
+    const number = open.trip!.days.find(({ id }) => id === home)?.number;
     return number ? `Add a stop to Day ${number}` : "Add an idea";
   });
 
   const saving = new Attempt();
   const save = () =>
     saving.make(async () => {
-      if (stop) {
+      if (stop && !deleted) {
         const saved = await texts.save(async (rewrites) => {
           // Only what was changed here, so that someone else's change to the rest stays.
           const changed = { ...rewrites, ...(time !== timeBefore && { time: time || null }) };
@@ -50,7 +60,10 @@
         });
         if (!saved) return;
       } else {
-        await open.write("POST", "/stops", { day: removed ? null : day, time: time || null, ...texts.now });
+        // Through the texts, as someone may have been choosing between two versions of one.
+        await texts.save(() =>
+          open.write("POST", "/stops", { day: removed ? null : home, time: time || null, ...texts.now }),
+        );
       }
       planner.writing = undefined;
     });
@@ -66,11 +79,15 @@
     <Problem>It needs a name, on one line.</Problem>
   {:else if saving.failed === "too_many_stops"}
     <Problem>A trip can have {MOST_STOPS.toLocaleString("en-US")} stops and ideas at most.</Problem>
-  {:else if !(removed && saving.failed === "not_found")}
+  {:else if !(homeless && saving.failed === "not_found")}
     <NotSaved {saving} {open} />
   {/if}
-  {#if removed}
+  {#if homeless && removed}
     <Problem>Someone removed that day. What you typed is still here, and goes to Ideas when you add it.</Problem>
+  {:else if homeless}
+    <Problem>
+      Someone deleted this {home ? "stop" : "idea"}. What you typed is still here, and you can add it as a new one.
+    </Problem>
   {/if}
   {#if texts.clashes.length}
     <BothVersions {texts} labels={{ name: "Name", note: "Note" }} />
@@ -80,6 +97,8 @@
     <Field label="Note" rows={3} maxlength={5000} bind:value={texts.now.note} />
   {/if}
   {#snippet actions()}
-    <button type="submit" class="accent">{texts.clashes.length ? "Keep this" : stop ? "Save" : "Add it"}</button>
+    <button type="submit" class="accent">
+      {texts.clashes.length ? "Keep this" : stop && !deleted ? "Save" : "Add it"}
+    </button>
   {/snippet}
 </Dialog>

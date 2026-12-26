@@ -84,6 +84,7 @@ const routes: Record<string, Row> = {
   "PUT /api/trips/{trip}/travelers/{user}": toChange(204, { traveling: true }),
   "POST /api/trips/{trip}/stops": toChange(201, { day: null, name: "Lunch" }),
   "PATCH /api/trips/{trip}/stops/{stop}": toChange(204, { name: { was: "Lighthouse", now: "Lunch" } }),
+  "DELETE /api/trips/{trip}/stops/{stop}": toChange(204),
   "PUT /api/trips/{trip}/stops/{stop}/place": toChange(204, { day: null, before: null }),
 };
 
