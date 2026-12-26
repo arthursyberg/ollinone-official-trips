@@ -1,0 +1,11 @@
+//! One module for each group of routes. Each has a `routes()` that `app.rs`
+//! puts behind the session. Every route also gets a line in
+//! test/permissions.spec.ts, which fails without it.
+
+pub mod auth;
+pub mod health;
+pub mod me;
+pub mod notices;
+pub mod pages;
+#[cfg(feature = "test-clock")]
+pub mod test_clock;

@@ -1,0 +1,6 @@
+target
+web/dist
+test-results
+package-lock.json
+docs
+*.md

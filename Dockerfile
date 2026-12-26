@@ -1,0 +1,35 @@
+# Trips' one image ("web" in apps/trips/ollinone.yaml). The Hub runs it as
+# this USER with a read-only root, /tmp in memory, every capability dropped,
+# and kills it 10 s after SIGTERM.
+
+FROM node:22-alpine AS pages
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY vite.config.ts ./
+COPY apps apps
+COPY web web
+RUN npm run build
+
+FROM rust:1.100-alpine AS server
+WORKDIR /src
+COPY Cargo.toml Cargo.lock build.rs ./
+# Only the dependencies, so that a change to Trips doesn't build them again.
+RUN mkdir src migrations && echo 'fn main() {}' > src/main.rs && cargo build --release --locked && rm -r src
+COPY migrations migrations
+COPY src src
+# Test images only: `test-clock` lets anyone set the clock. Empty in every
+# released image.
+ARG FEATURES=""
+RUN touch build.rs src/main.rs && cargo build --release --locked --features "$FEATURES"
+
+FROM alpine:3.24
+WORKDIR /app
+ENV PORT=8080 TRIPS_PAGES=/app/pages TRIPS_FILES=/var/lib/trips/files
+COPY --from=server /src/target/release/trips ./
+COPY --from=pages /src/web/dist pages
+# The Hub's file storage starts as a copy of this folder, owner included.
+RUN install -d -o 65534 -g 65534 -m 700 /var/lib/trips/files
+USER 65534:65534
+EXPOSE 8080
+CMD ["/app/trips"]

@@ -1,0 +1,54 @@
+# Working on Trips
+
+## Commands
+
+You need Rust, Node.js 22 or later and Docker. Go is only for the App Package check and the real Hub.
+
+| What | Command |
+|---|---|
+| Install | `npm ci && npx playwright install chromium` |
+| Tests, quick | `npm test` builds Trips with Cargo and Vite and runs that binary. `npx playwright test sign-in` runs one file, and `-g "two tabs"` one test |
+| Tests, as in CI | `npm run test:image` builds the image and runs every test against its container, in the Hub's sandbox |
+| Formats, types and lints | `npm run format`, then `npm run check` and `cargo clippy --features test-clock -- -D warnings` |
+| App Package check | `scripts/check-package.sh` |
+| Tests on a real Hub | `scripts/seam2.sh` clones OllinOne and installs Trips on it. `-run TestName` runs one |
+
+Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreSQL that they start in Docker. Behind a proxy, pass what `docker build` needs in `DOCKER_BUILD_OPTIONS`.
+
+## Layout
+
+- `src/`: the server. `app.rs` says which routes need a session, `guard.rs` enforces it, and `routes/` has one module for each group of routes.
+- `migrations/`: the database, in SQL. They run at start, before the first answer.
+- `web/`: the pages. `App.svelte` lists them, and `parts/` holds what they share.
+- `test/`: the tests. `test/harness/` starts Trips and plays the Hub, and `test/seam2/` runs it on a real one.
+- `apps/trips/`: the App Package.
+
+## Adding things
+
+**A route.** Write it in a module in `src/routes/`, and merge its `routes()` into `signed_in` in `src/app.rs`. Take `SignedIn(user)` to know who asks. `?` turns any failure into a 500 that tells the browser nothing; return an `Error` for a refusal. Put its path under `/api/`, or a browser without a session gets a redirect and not a 401. Then add its line to `test/permissions.spec.ts`, which fails until you do.
+
+**A table.** Add `migrations/000N_what.sql`, and never change one that has been released. What a User alone owns references `users` with `ON DELETE CASCADE`, so that User Deletion erases it. Raise `dataVersion` in `apps/trips/ollinone.yaml` when a migration changes the shape of data that a release has written.
+
+**The time.** Ask `app.clock.now()`, and bind it in queries: never `now()` in SQL, or tests can't move it.
+
+**A page.** Write it in `web/src/pages/`, give it a `<svelte:head><title>`, and add it to `pages` in `web/src/App.svelte`. A pattern such as `/trips/:trip` passes `params.trip`. Ask the server through `api()` in `web/src/api.ts`. The content security policy in `src/guard.rs` allows no `style="..."` in markup; use classes, or `style:name={value}`.
+
+**A test.** Import `test` and `expect` from `test/harness/index.ts`, whose fixtures give each test a Trips of its own:
+
+```ts
+test("what a User sees", async ({ signIn, open, clock, hub }) => {
+  const ana = await signIn("ana");
+  await ana.api.post("/api/something", { data: { name: "Maine" } });
+  await clock.pass(15);
+  const page = await open(ana, "/trips/1");
+  await fitsEveryScreen(page);
+});
+```
+
+`open` fails the test if the page asks any other address for anything. Every new page gets a `fitsEveryScreen` test, and its main task one with touch alone and one with the keyboard alone, as in `test/screens.spec.ts`.
+
+## Releasing
+
+Publish a GitHub release with the tag `vX.Y.Z`, the `version` in `apps/trips/ollinone.yaml`. The release workflow builds the image, pushes it to `ghcr.io`, and attaches the App Package with the image's digest filled in.
+
+After the first release, make the `ollinone-trips` package public in its settings on GitHub, or no Hub can download it.

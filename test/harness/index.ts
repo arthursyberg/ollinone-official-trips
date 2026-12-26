@@ -1,0 +1,148 @@
+import {
+  test as base,
+  type APIRequestContext,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+} from "@playwright/test";
+import { StandInHub } from "./stand-in-hub.ts";
+import { Trips } from "./trips.ts";
+
+export { expect } from "@playwright/test";
+export { ACCESS_TOKEN_LASTS } from "./stand-in-hub.ts";
+
+/** A User signed in to Trips. `api` sends requests as their browser would. */
+export interface Person {
+  id: string;
+  username: string;
+  api: APIRequestContext;
+}
+
+/** The time in Trips, at the Hub and in every open page. It stands still until a test moves it. */
+export interface Clock {
+  now: Date;
+  set(to: string | Date): Promise<void>;
+  /** Moves the clock on by so many minutes. */
+  pass(minutes: number): Promise<void>;
+}
+
+interface Fixtures {
+  /** The image to run, or none for the binary that `cargo build` made. */
+  image: string | undefined;
+  /** The Hub that Trips is installed on. */
+  hub: StandInHub;
+  /** The running Trips, on its own database. */
+  trips: Trips;
+  clock: Clock;
+  /** Opens Trips from the Hub in a new browser, as a new User or one who is there already. */
+  signIn: (who: string | Person) => Promise<Person>;
+  /** Someone on the internet with no Hub account. */
+  stranger: APIRequestContext;
+  /** Opens a page in a real browser, as someone who is signed in or as a stranger. */
+  open: (person: Person | null, path?: string, options?: BrowserContextOptions) => Promise<Page>;
+  /** Every address outside Trips that a page asked for or tried to. The test fails if any is left here. */
+  outside: string[];
+  /** For `clock`: the browsers `open` opened. */
+  browsers: BrowserContext[];
+}
+
+export const test = base.extend<Fixtures>({
+  hub: async ({}, use) => {
+    const hub = await StandInHub.start();
+    await use(hub);
+    await hub.stop();
+  },
+
+  image: [process.env.TRIPS_IMAGE, { option: true }],
+
+  trips: async ({ hub, image }, use, info) => {
+    const trips = await Trips.start(hub, image);
+    await use(trips);
+    await trips.remove();
+    if (info.status !== info.expectedStatus) await info.attach("Trips' log", { body: trips.log });
+  },
+
+  browsers: async ({}, use) => use([]),
+
+  clock: [
+    async ({ hub, trips, browsers }, use) => {
+      const clock: Clock = {
+        now: new Date(),
+        async set(to) {
+          clock.now = new Date(to);
+          hub.now = clock.now.getTime();
+          const response = await fetch(`${trips.url}/test/clock`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ now: clock.now }),
+          });
+          if (!response.ok) throw new Error(`setting the clock: ${response.status}`);
+          for (const browser of browsers) await browser.clock.setFixedTime(clock.now);
+        },
+        pass: (minutes) => clock.set(new Date(clock.now.getTime() + minutes * 60_000)),
+      };
+      await clock.set("2026-06-15T09:00:00Z");
+      await use(clock);
+    },
+    { auto: true },
+  ],
+
+  stranger: async ({ playwright, trips }, use) => {
+    const api = await playwright.request.newContext({ baseURL: trips.url, extraHTTPHeaders: { origin: trips.url } });
+    await use(api);
+    await api.dispose();
+  },
+
+  signIn: async ({ playwright, hub, trips }, use) => {
+    const opened: APIRequestContext[] = [];
+    await use(async (who) => {
+      const { id, username } = typeof who === "string" ? { id: hub.addUser(who), username: who } : who;
+      const api = await playwright.request.newContext({ baseURL: trips.url, extraHTTPHeaders: { origin: trips.url } });
+      opened.push(api);
+      await api.get(hub.signInUrl(id));
+      const front = await api.get("/");
+      if (front.url() !== `${trips.url}/`) throw new Error(`signing ${username} in ended at ${front.url()}`);
+      return { id, username, api };
+    });
+    for (const api of opened) await api.dispose();
+  },
+
+  outside: async ({}, use) => {
+    const outside: string[] = [];
+    await use(outside);
+    if (outside.length) throw new Error(`a page asked for addresses outside Trips:\n${outside.join("\n")}`);
+  },
+
+  open: async ({ browser, hub, trips, clock, outside, browsers }, use) => {
+    await use(async (person, path = "/", options = {}) => {
+      const context = await browser.newContext({
+        baseURL: trips.url,
+        storageState: await person?.api.storageState(),
+        ...options,
+      });
+      browsers.push(context);
+      await context.clock.setFixedTime(clock.now);
+      await watch(context, trips.url, hub.origin, outside);
+      const page = await context.newPage();
+      await page.goto(path);
+      return page;
+    });
+    for (const context of browsers) await context.close();
+  },
+});
+
+/** Notes every request that leaves `app`, and every one its content security policy stopped. */
+async function watch(context: BrowserContext, app: string, hub: string, outside: string[]) {
+  context.on("request", (request) => {
+    const { origin, protocol } = new URL(request.url());
+    const signingIn = origin === hub && request.isNavigationRequest();
+    if (origin !== app && !signingIn && protocol !== "data:" && protocol !== "blob:") outside.push(request.url());
+  });
+  await context.exposeBinding("__blocked", (_, what: string) => void outside.push(what));
+  await context.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      const report = (window as unknown as { __blocked(what: string): void }).__blocked;
+      report(`${event.blockedURI} (blocked by ${event.effectiveDirective})`);
+    });
+  });
+}

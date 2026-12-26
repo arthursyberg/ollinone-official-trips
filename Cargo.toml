@@ -1,0 +1,41 @@
+[package]
+name = "trips"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[features]
+# A clock that tests can set, at POST /test/clock. Never on in a released image.
+test-clock = []
+
+[dependencies]
+anyhow = "1.0.105"
+axum = "0.8.9"
+base64 = "0.23.1"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
+ed25519-dalek = "3.0.0"
+futures-util = "0.3.34"
+getrandom = "0.4.4"
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "form"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "migrate", "macros", "chrono"] }
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync", "fs"] }
+tower = "0.5"
+tower-http = { version = "0.7.1", features = ["fs", "compression-br", "compression-gzip", "set-header"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+url = { version = "2", features = ["serde"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+[profile.release]
+strip = true
