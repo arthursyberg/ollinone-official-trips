@@ -20,6 +20,7 @@ COPY towns towns
 # Only the dependencies, so that a change to Trips doesn't build them again.
 RUN mkdir src migrations && echo 'fn main() {}' > src/main.rs && cargo build --release --locked && rm -r src
 COPY migrations migrations
+COPY map map
 COPY src src
 # Test images only: `test-clock` lets anyone set the clock, and the pages above
 # then include web/src/test. Empty in every released image.

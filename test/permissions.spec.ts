@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
+import { version } from "../web/src/map/version.ts";
 import { listen } from "./harness/events.ts";
 import { expect, test } from "./harness/index.ts";
 import { upload } from "./harness/journal.ts";
@@ -80,6 +81,7 @@ const routes: Record<string, Row> = {
   "PATCH /api/trips/{trip}": toChange(204, { name: { was: "Maine", now: "Japan" } }),
   "DELETE /api/trips/{trip}": toShare(204),
   "GET /api/recently-deleted": signedIn(200),
+  "GET /api/map/{version}/{level}/{x}/{y}": signedIn(200),
   "POST /api/recently-deleted/{trip}/restore": toBringBack(204),
   "PUT /api/trips/{trip}/start": toChange(204, { startsOn: "2026-09-12" }),
   "PATCH /api/trips/{trip}/look": toChange(204, { colors: "plum" }),
@@ -152,6 +154,7 @@ async function prepare(owner: APIRequestContext, june: string) {
     await owner.post(`${at}/bookings/${booking}/files?name=${SECRET}.pdf`, { data: Buffer.from(`%PDF-1.7 ${SECRET}`) })
   ).json();
   const ids: Ids = { "{day}": days[0].id, "{stop}": stop, "{user}": june, "{booking}": booking, "{file}": file };
+  Object.assign(ids, { "{version}": version, "{level}": "4", "{x}": "4", "{y}": "5" });
   // On the other Day, so that the first one can be removed.
   const day = days[1].id;
   ids["{entry}"] = (await (await owner.post(`${at}/journal`, { data: { day, text: "First!" } })).json()).id;

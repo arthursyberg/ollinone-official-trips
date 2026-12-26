@@ -4,6 +4,7 @@
 !build.rs
 !src
 !towns
+!map
 !migrations
 !package.json
 !package-lock.json

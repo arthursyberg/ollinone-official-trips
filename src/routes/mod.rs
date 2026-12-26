@@ -10,6 +10,7 @@ pub mod deleted;
 pub mod events;
 pub mod health;
 pub mod journal;
+pub mod map;
 pub mod me;
 pub mod notices;
 pub mod pages;
