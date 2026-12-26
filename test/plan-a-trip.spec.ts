@@ -167,15 +167,17 @@ test("the Look can be tried on before it is used", async ({ signIn, open }) => {
   await expect(dialog.getByRole("radio", { name: "Sun and stripe" })).not.toBeChecked();
   await dialog.getByRole("radio", { name: "Plum" }).check();
   await dialog.getByRole("radio", { name: "Rings" }).check();
-  // Someone else changes the colors meanwhile, and only the half chosen here is sent.
   await button(page, "Use this look").click();
   await expect(dialog).toBeHidden();
   await expect(top).toHaveCSS("background-color", plum);
 
   await button(page, "Change the look").click();
   await dialog.getByRole("radio", { name: "Arches" }).check();
+  // Someone else changes the colors meanwhile, and only the half chosen here is sent.
   await ana.api.patch(`/api${address}/look`, { data: { colors: "moss" } });
+  // Live changes can bring moss before this is clicked, so only the closed dialog says it is saved.
   await button(page, "Use this look").click();
+  await expect(dialog).toBeHidden();
   await expect(top).toHaveCSS("background-color", moss);
   const trip = await (await ana.api.get(`/api${address}`)).json();
   expect(trip.look).toEqual({ colors: "moss", background: "arches" });
