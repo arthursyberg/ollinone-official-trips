@@ -1,0 +1,259 @@
+# Addresses of hotels, museums, stations and sights as their sites and travel sites write them, and the Town each is in.
+# Several names are ways to spell it, or a part of it that is as right. They were collected before the matching was
+# written. Those marked `aside` were not looked at until it was done, and those marked `small` were collected after it,
+# all in small places. Never change the matching for one address.
+# address	town	country	set
+Haraldsheimveien 4, Oslo, Norway	Oslo	Norway
+Evangervegen 68, Voss	Voss|Vossevangen	Norway
+Vinjesgt 1, Kongsberg, 3616, Norway	Kongsberg	Norway
+Weidemannsvei 41, 7043 Trondheim, Norway	Trondheim	Norway
+Rathausplatz 2, 83661 Lenggries	Lenggries	Germany
+Schlossstraße 2, 83324 Ruhpolding	Ruhpolding	Germany
+Höckinger Straße 9, 94405 Landau	Landau an der Isar	Germany
+Herrenstraße 13, 82399 Raisting	Raisting	Germany
+千曲市上山田温泉2-15-1	Chikuma	Japan
+Greshornish House, Edinbane, Portree, IV51 9PN, Highland, United Kingdom	Portree|Edinbane	United Kingdom
+Syntagma Square, 21100 Nafplio, Peloponnisos, Greece	Nafplio|Nafplion	Greece
+Delphi 330 54, Phocis, Greece	Delphi	Greece
+179 Rue Chbanat, Essaouira	Essaouira	Morocco
+6 Derb Hmed Laaroussi, Chefchaouen	Chefchaouen	Morocco
+121 Phan Bội Châu, phường 1, Đà Lạt	Da Lat	Vietnam
+189 ตำบลสุเทพ อำเภอเมืองเชียงใหม่ จังหวัดเชียงใหม่	Chiang Mai	Thailand
+13 หมู่ 4 ถนนรังสิยานนท์ ตำบลเวียงใต้ อำเภอปาย จังหวัดแม่ฮ่องสอน	Pai	Thailand
+경주시 보문로 132-16	Gyeongju	South Korea
+江苏省苏州市姑苏区东北街204号	Suzhou	China
+Av. San Martín 376, El Chalten, Argentina	El Chaltén	Argentina
+Rua Dr. Pereira Nº 298 (antigo 145), Paraty Historic Center, Paraty, CEP 23970-000	Paraty	Brazil
+11th St. at 7th Ave., Hermanus, 7200, South Africa	Hermanus	South Africa
+Taj Fateh Prakash Palace, Lake Pichola, Udaipur, Rajasthan, 313001, India	Udaipur	India
+1, Tourist Complex, Sam Road, Jaisalmer, Rajasthan, 345001, India	Jaisalmer	India
+Argaton, 52 - Cudillero, 33155 Cudillero, Spain	Cudillero	Spain
+Víkurbraut 2, 780 Höfn í Hornafirði	Höfn	Iceland
+2761 State Hwy. 6, Franz Josef, 7856, New Zealand	Franz Josef	New Zealand
+488 N Main Street, Moab, UT 84532	Moab	United States
+Petra Tourism Street, 00962 Wadi Musa, Jordan	Wadi Musa|Wādī Mūsá	Jordan
+Real de Guadalupe 16, Colonia Centro, San Cristóbal de Las Casas, 29200	San Cristóbal de las Casas	Mexico
+Rue de Rivoli, 75001 Paris, France	Paris	France
+1 Rue de la Légion d'Honneur, 75007 Paris	Paris	France
+20 Boulevard Diderot, 75012 Paris	Paris	France
+Place Georges-Pompidou, 75004 Paris	Paris	France
+84 Rue Claude Monet, 27620 Giverny	Giverny	France
+Palais des Papes, Place du Palais, 84000 Avignon	Avignon	France
+Place de la Cathédrale, 67000 Strasbourg	Strasbourg	France
+Place Chateaubriand, 35400 Saint-Malo	Saint-Malo	France
+Piazza del Colosseo, 1, 00184 Roma RM	Rome	Italy
+Viale Vaticano, 00165 Roma RM, Italy	Rome|Vatican City	Italy
+Piazza del Duomo, 56126 Pisa PI	Pisa	Italy
+Via Villa dei Misteri, 2, 80045 Pompei NA	Pompei	Italy
+Piazza del Duomo 2, 53037 San Gimignano (SI)	San Gimignano	Italy
+Via Cristoforo Colombo 30, 84017 Positano SA	Positano	Italy
+Museumstraat 1, 1071 XX Amsterdam, Netherlands	Amsterdam	The Netherlands
+Prinsengracht 263-267, 1016 GV Amsterdam	Amsterdam	The Netherlands
+Museumpark 18, 3015 CX Rotterdam	Rotterdam	The Netherlands
+Houtkampweg 6, 6731 AW Otterlo	Otterlo	The Netherlands
+Grand-Place 1, 1000 Bruxelles	Brussels	Belgium
+Koningin Astridplein 27, 2018 Antwerpen	Antwerp	Belgium
+Marienplatz 8, 80331 München	Munich	Germany
+Neuschwansteinstraße 20, 87645 Schwangau	Schwangau	Germany
+Theaterplatz 1, 01067 Dresden	Dresden	Germany
+Schloss Sanssouci, Maulbeerallee, 14469 Potsdam	Potsdam	Germany
+Marktplatz 1, 91541 Rothenburg ob der Tauber	Rothenburg ob der Tauber	Germany
+Schönbrunner Schloßstraße 47, 1130 Wien	Vienna	Austria
+Seestraße 101, 4830 Hallstatt	Hallstatt	Austria
+Bahnhofplatz 7, 8001 Zürich	Zurich	Switzerland
+Bahnhofplatz 5, 3920 Zermatt	Zermatt	Switzerland
+Avenue de Chillon 21, 1820 Veytaux	Veytaux	Switzerland
+C/ Mallorca, 401, 08013 Barcelona	Barcelona	Spain
+Calle Real de la Alhambra, s/n, 18009 Granada, España	Granada	Spain
+Calle Cardenal Herrero, 1, 14003 Córdoba	Córdoba	Spain
+Plaza de España, 41013 Sevilla	Seville|Sevilla	Spain
+Praça do Império 1400-206 Lisboa, Portugal	Lisbon	Portugal
+Praça de Almeida Garrett, 4000-069 Porto	Porto	Portugal
+Largo do Paço, 3000-370 Coimbra	Coimbra	Portugal
+Great Russell St, London WC1B 3DG	London	United Kingdom
+Beaumont Street, Oxford OX1 2PH	Oxford	United Kingdom
+Abbey Churchyard, Bath BA1 1LZ	Bath	United Kingdom
+Pier Head, Liverpool L3 1BY	Liverpool	United Kingdom
+Henley Street, Stratford-upon-Avon, Warwickshire, CV37 6QW	Stratford-upon-Avon	United Kingdom
+Castle Square, Caernarfon LL55 2AY, Wales	Caernarfon	United Kingdom
+Fore Street, St Ives, Cornwall TR26 1HE	St Ives	United Kingdom
+Eyre Square, Galway, H91 HY2T	Galway	Ireland
+Main Street, Dingle, Co. Kerry	Dingle|Daingean Uí Chúis|Dingle Peninsula	Ireland
+Gl Strandvej 13, 3050 Humlebæk	Humlebæk	Denmark
+Koldingvej 2, 7190 Billund	Billund	Denmark
+Marknadsvägen 63, 981 91 Jukkasjärvi	Jukkasjärvi	Sweden
+Götaplatsen 6, 412 56 Göteborg	Gothenburg	Sweden
+Tähtikuja 1, 96930 Rovaniemi, Finland	Rovaniemi	Finland
+Hallgrímstorg 1, 101 Reykjavík	Reykjavík	Iceland
+Wawel 5, 31-001 Kraków	Kraków	Poland
+ul. Krupówki 10, 34-500 Zakopane	Zakopane	Poland
+Plac Defilad 1, 00-901 Warszawa	Warsaw	Poland
+Hradčany, 119 08 Praha 1, Česko	Prague	Czechia
+Barborská 685, 284 01 Kutná Hora	Kutná Hora	Czechia
+Szent György tér 2, 1014 Budapest	Budapest	Hungary
+Poljana Kraljice Jelene, 21000 Split	Split	Croatia
+Ulica Pred Dvorom 3, 20000 Dubrovnik	Dubrovnik	Croatia
+Piața Unirii 1, Brașov 500123	Brașov	Romania
+Strada General Traian Moșoiu 24, Bran 507025	Bran	Romania
+Trg Republike 1a, 11000 Beograd, Srbija	Belgrade	Serbia
+Διονυσίου Αρεοπαγίτου 15, Αθήνα 117 42	Athens	Greece
+Oia 847 02, Santorini, Greece	Oía	Greece
+Sultan Ahmet, Ayasofya Meydanı No:1, 34122 Fatih/İstanbul, Türkiye	Istanbul|Fatih	Turkey
+Atatürk Mah., Uğur Mumcu Sevgi Yolu, 35920 Selçuk/İzmir	Selçuk	Turkey
+Дворцовая пл., 2, Санкт-Петербург, 190000	Saint Petersburg|St Petersburg	Russia
+г. Суздаль, Кремлёвская ул., 20	Suzdal	Russia
+вул. Лаврська, 9, Київ, 01015	Kyiv	Ukraine
+Rātslaukums 7, Rīga, LV-1050	Riga	Latvia
+東京都台東区浅草2-3-1	Tokyo|Asakusa|Taito	Japan
+〒739-0588 広島県廿日市市宮島町1-1	Hatsukaichi|Miyajima	Japan
+大阪府大阪市中央区大阪城1-1	Osaka	Japan
+406 Zōshichō, Nara, 630-8587, Japan	Nara	Japan
+2307 Sannai, Nikko, Tochigi 321-1431	Nikkō	Japan
+부산광역시 해운대구 해운대해변로 264	Busan	South Korea
+161 Sajik-ro, Jongno-gu, Seoul, South Korea	Seoul	South Korea
+西安市雁塔区小寨东路91号	Xi'an|Xi’an	China
+上海市黄浦区人民大道201号	Shanghai	China
+台北市信義區信義路五段7號	Taipei	Taiwan
+No. 221, Sec. 2, Zhishan Rd., Shilin District, Taipei City 111	Taipei	Taiwan
+10 Bayfront Avenue, Singapore 018956	Singapore	Singapore
+ถนนหน้าพระลาน แขวงพระบรมมหาราชวัง เขตพระนคร กรุงเทพมหานคร 10200	Bangkok	Thailand
+Jl. Raya Ubud No.8, Ubud, Kabupaten Gianyar, Bali 80571	Ubud	Indonesia
+Jl. Badrawati, Borobudur, Magelang, Jawa Tengah	Borobudur|Magelang	Indonesia
+15 Ngô Quyền, Tràng Tiền, Hoàn Kiếm, Hà Nội	Hanoi	Vietnam
+Charles de Gaulle, Krong Siem Reap, Cambodia	Siem Reap	Cambodia
+Dharmapuri, Forest Colony, Tajganj, Agra, Uttar Pradesh 282001	Agra	India
+Apollo Bunder, Colaba, Mumbai, Maharashtra 400001, India	Mumbai	India
+Bauddhanath Sadak, Kathmandu 44600, Nepal	Kathmandu	Nepal
+Sri Dalada Veediya, Kandy 20000, Sri Lanka	Kandy	Sri Lanka
+ميدان التحرير، القاهرة، مصر	Cairo	Egypt
+Corniche El Nile, Luxor, Egypt	Luxor	Egypt
+11 Ruppin Blvd, Jerusalem, Israel	Jerusalem	Israel
+Rue Yves Saint Laurent, Marrakech 40090, Maroc	Marrakesh	Morocco
+Harry Thuku Rd, Nairobi, Kenya	Nairobi	Kenya
+Kenyatta Road, Stone Town, Zanzibar, Tanzania	Zanzibar	Tanzania
+1000 5th Ave, New York, NY 10028	New York City	United States
+89 E 42nd St, New York, NY 10017, USA	New York City	United States
+93 Pier Rd, Cape Elizabeth, ME 04107	Cape Elizabeth	United States
+700 Trapp Hill Rd, Stowe, VT 05672	Stowe	United States
+3655 S Las Vegas Blvd, Paris Las Vegas, Las Vegas, NV 89109	Las Vegas|Paradise	United States
+1 Grand Ave, Mackinac Island, MI 49757	Mackinac Island	United States
+The Colony Hotel, 140 Ocean Ave, Kennebunkport, Maine	Kennebunkport	United States
+658 Wharf St, Lahaina, HI 96761	Lahaina	United States
+212 N 6th St, Springfield, IL 62701	Springfield	United States
+100 Queens Park, Toronto, ON M5S 2C6	Toronto	Canada
+111 Lake Louise Dr, Lake Louise, AB T0L 1E0	Lake Louise	Canada
+721 Government St, Victoria, BC V8W 1W5	Victoria	Canada
+Macedonio Alcalá s/n, Centro, 68000 Oaxaca de Juárez, Oax.	Oaxaca City|Oaxaca	Mexico
+Obispo no. 153, La Habana Vieja, La Habana, Cuba	Havana|Habana Vieja	Cuba
+Plazoleta de Santo Domingo, Cusco 08002, Perú	Cusco|Cuzco	Peru
+Av. Libertador Bernardo O'Higgins 651, Santiago, Región Metropolitana, Chile	Santiago	Chile
+Av. del Libertador 1473, C1425 CABA, Argentina	Buenos Aires	Argentina
+Yaganes y Gobernador Paz, V9410 Ushuaia, Tierra del Fuego	Ushuaia	Argentina
+Praça Tiradentes, 139 - Centro, Ouro Preto - MG, 35400-000	Ouro Preto	Brazil
+Av. Paulista, 1578 - Bela Vista, São Paulo - SP, 01310-200	São Paulo	Brazil
+180 St Kilda Rd, Melbourne VIC 3006, Australia	Melbourne	Australia
+163 Yulara Drive, Yulara NT 0872	Yulara	Australia
+Steamer Wharf, 88 Beach Street, Queenstown 9300, New Zealand	Queenstown	New Zealand
+Hamburger Bahnhof, Invalidenstraße 50-51, 10557 Berlin	Berlin	Germany
+14 Rue du Saint-Esprit, L-1475 Luxembourg	Luxembourg	Luxembourg
+13 Shota Rustaveli Avenue, Tbilisi 0108, Georgia	Tbilisi	Georgia
+2 Mashtots Avenue, Yerevan, Armenia	Yerevan	Armenia
+Shah-i-Zinda, Samarkand, Uzbekistan	Samarkand	Uzbekistan
+Johan Blytts vei 30, Bergen, 5096, Norway	Bergen	Norway	aside
+Railway station, Jernbanetorvet 2, Lillehammer, Norway	Lillehammer	Norway	aside
+Wilhelm-Leibl-Platz 2, 83043 Bad Aibling	Bad Aibling	Germany	aside
+佐賀県嬉野市嬉野町下野甲33	Ureshino	Japan	aside
+2 Bosville Terrace, Portree, Isle of Skye IV51 9DG	Portree	United Kingdom	aside
+14 Derb Zkak El Bghel, Fes Medina, Fes	Fes	Morocco	aside
+38 Lê Lợi, Phú Hội, Thành phố Huế, Thừa Thiên Huế	Huế	Vietnam	aside
+ตำบลอ่าวนาง อำเภอเมืองกระบี่ จังหวัดกระบี่ 81000	Krabi|Ao Nang	Thailand	aside
+전라북도 전주시 완산구 경기전길 55	Jeonju	South Korea	aside
+Juramento 94, Bariloche, Argentina	San Carlos de Bariloche	Argentina	aside
+169 Lower Duthie Dr., Knysna, 6570, South Africa	Knysna	South Africa	aside
+El Pito, s/n, 33154 Cudillero, Spain	Cudillero	Spain	aside
+Hvammból, 871 Vík	Vík|Vik	Iceland	aside
+P.O. Box 214, Wadi Musa, 71810	Wadi Musa|Wādī Mūsá	Jordan	aside
+Calle María Adelina Flores 27, San Cristóbal de las Casas, Chiapas, 29230	San Cristóbal de las Casas	Mexico	aside
+Place d'Armes, 78000 Versailles	Versailles	France	aside
+50116 Le Mont-Saint-Michel, France	Le Mont-Saint-Michel	France	aside
+1 Esplanade J4, 13002 Marseille	Marseille	France	aside
+Piazzale degli Uffizi, 6, 50122 Firenze FI, Italia	Florence	Italy	aside
+Piazza San Marco 1, 30124 Venezia	Venice	Italy	aside
+Piazza del Campo 1, 53100 Siena (SI)	Siena	Italy	aside
+Stazione di Milano Centrale, Piazza Duca d'Aosta 1, 20124 Milano MI	Milan	Italy	aside
+Plein 29, 2511 CS Den Haag	The Hague	The Netherlands	aside
+Markt 1, 8000 Brugge, België	Bruges	Belgium	aside
+Pariser Platz, 10117 Berlin	Berlin	Germany	aside
+Domkloster 4, 50667 Köln, Deutschland	Cologne	Germany	aside
+Schlosshof 1, 69117 Heidelberg	Heidelberg	Germany	aside
+Getreidegasse 9, 5020 Salzburg, Österreich	Salzburg	Austria	aside
+Haldenstrasse 44, 6006 Luzern	Lucerne	Switzerland	aside
+Plaza Mayor, 28012 Madrid	Madrid	Spain	aside
+Avenida Abandoibarra, 2, 48009 Bilbo, Bizkaia	Bilbao	Spain	aside
+Praça do Obradoiro, s/n, 15704 Santiago de Compostela, A Coruña	Santiago de Compostela	Spain	aside
+2710-609 Sintra	Sintra	Portugal	aside
+Castlehill, Edinburgh EH1 2NG	Edinburgh	United Kingdom	aside
+Station Road, York YO26 4XJ	York	United Kingdom	aside
+Bayshill Road, Cheltenham, Gloucestershire GL50 3EP	Cheltenham	United Kingdom	aside
+College Green, Dublin 2, D02 PN40, Ireland	Dublin	Ireland	aside
+Frederiksholms Kanal 12, 1220 København K	Copenhagen	Denmark	aside
+Galärvarvsvägen 14, 115 21 Stockholm	Stockholm	Sweden	aside
+Mannerheiminaukio 2, 00100 Helsinki	Helsinki	Finland	aside
+Hafnarstétt 1, 640 Húsavík	Húsavík	Iceland	aside
+Więźniów Oświęcimia 20, 32-603 Oświęcim	Oświęcim	Poland	aside
+Zámek 59, 381 01 Český Krumlov	Český Krumlov	Czechia	aside
+Hviezdoslavovo námestie, 811 02 Bratislava	Bratislava	Slovakia	aside
+Cesta svobode 11, 4260 Bled	Bled	Slovenia	aside
+пл. Свети Александър Невски, 1000 София	Sofia	Bulgaria	aside
+Λεωφόρος Στρατού 2, 546 40 Θεσσαλονίκη	Thessaloniki	Greece	aside
+Göreme, 50180 Nevşehir Merkez/Nevşehir	Göreme	Turkey	aside
+Красная площадь, 1, Москва, 109012	Moscow	Russia	aside
+Pikk 71, 10133 Tallinn	Tallinn	Estonia	aside
+〒605-0862 京都府京都市東山区清水1丁目294	Kyoto	Japan	aside
+1 Chome-1-2 Oshiage, Sumida City, Tokyo 131-0045, Japan	Tokyo	Japan	aside
+서울특별시 종로구 사직로 161	Seoul	South Korea	aside
+北京市东城区景山前街4号	Beijing	China	aside
+4 Jingshan Front St, Dongcheng, Beijing, China, 100009	Beijing	China	aside
+Salisbury Road, Tsim Sha Tsui, Kowloon, Hong Kong	Hong Kong|Kowloon|Tsim Sha Tsui	Hong Kong	aside
+48 Oriental Avenue, Bang Rak, Bangkok 10500	Bangkok	Thailand	aside
+10 Lebuh Farquhar, George Town, 10200 Pulau Pinang, Malaysia	George Town	Malaysia	aside
+Rue Sisavangvong, Luang Prabang, Laos	Luang Prabang	Laos	aside
+हवा महल रोड, बड़ी चौपड़, जयपुर, राजस्थान 302002	Jaipur	India	aside
+1 Sheikh Mohammed bin Rashid Blvd, Downtown Dubai, Dubai, UAE	Dubai|Dubai City	United Arab Emirates	aside
+רחוב יפו 97, ירושלים	Jerusalem	Israel	aside
+19 Dock Road, V&A Waterfront, Cape Town, 8001	Cape Town	South Africa	aside
+Avenue Hedi Chaker, Le Bardo 2000, Tunis, Tunisie	Tunis|Le Bardo	Tunisia	aside
+Inn on the Harbor, 45 Main St, Stonington, ME 04681	Stonington	United States	aside
+600 Biscayne Blvd, Miami, Florida 33132	Miami	United States	aside
+Ferry Building, San Francisco, CA 94111	San Francisco	United States	aside
+1000 Hall of Fame Ave, Springfield, MA 01105	Springfield	United States	aside
+1 Rue des Carrières, Québec, QC G1R 4P5, Canada	Québec|Quebec City	Canada	aside
+Av. Paseo de la Reforma s/n, Polanco, Bosque de Chapultepec, 11560 Ciudad de México, CDMX	Mexico City	Mexico	aside
+Carrera 6 #15-88, Bogotá, Colombia	Bogotá	Colombia	aside
+Manuel Bulnes 285, Puerto Natales, Magallanes	Puerto Natales	Chile	aside
+Av. Atlântica, 1702 - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil	Rio de Janeiro	Brazil	aside
+Bennelong Point, Sydney NSW 2000	Sydney	Australia	aside
+55 Cable Street, Te Aro, Wellington 6011	Wellington	New Zealand	aside
+Triq ir-Repubblika, Valletta VLT 1112, Malta	Valletta	Malta	aside
+7 Ioseliani Street, Mestia, Georgia	Mestia	Georgia	aside
+Hasenbuckweg 1, 79872 Bernau im Schwarzwald	Bernau im Schwarzwald|Bernau	Germany	small
+Todtmooser Str. 17, 79872 Bernau im Schwarzwald	Bernau im Schwarzwald|Bernau	Germany	small
+Landgasthof Hohenkirchen, Mittelröder Weg 4, 99887 Hohenkirchen	Hohenkirchen	Germany	small
+New Barn Road, Amberley, Arundel, BN18 9LT	Amberley|Arundel	United Kingdom	small
+Shackerstone, Leicestershire, CV13 6NW	Shackerstone	United Kingdom	small
+Lower Basildon, Reading, Berkshire, RG8 9NH	Lower Basildon|Reading	United Kingdom	small
+737 H Street, Burwell, NE 68823	Burwell	United States	small
+522 Arapahoe, Benkelman, NE 69021	Benkelman	United States	small
+73989 320th Ave. P.O. Box 582 Imperial, NE 69033	Imperial	United States	small
+PO Box 7, Brewster, NE 68821	Brewster	United States	small
+Arthur County Historical Society Courthouse Museum, Arthur, NE 69121-0134	Arthur	United States	small
+1401 Chase Street, Falls City, NE 68355	Falls City	United States	small
+West 1st & Avenue E Oshkosh, NE 69154	Oshkosh	United States	small
+24250 Cénac-et-Saint-Julien, Dordogne, France	Cénac-et-Saint-Julien|Cénac	France	small
+5 rue de la batellerie, 24290 Saint-Léon-sur-Vézère	Saint-Léon-sur-Vézère	France	small
+24400 Sourzac, Dordogne, France	Sourzac	France	small
+Camping municipal, 24150 Mauzac-et-Grand-Castang	Mauzac-et-Grand-Castang|Mauzac	France	small
+北海道空知郡南富良野町	Minamifurano	Japan	small
+北海道虻田郡喜茂別町	Kimobetsu	Japan	small
+長野県北安曇郡小谷村	Otari	Japan	small
+長野県飯田市	Iida	Japan	small

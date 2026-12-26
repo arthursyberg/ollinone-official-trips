@@ -3,6 +3,7 @@
 !Cargo.lock
 !build.rs
 !src
+!towns
 !migrations
 !package.json
 !package-lock.json

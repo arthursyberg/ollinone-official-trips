@@ -60,6 +60,7 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(routes::pages::routes())
         .merge(routes::people::routes())
         .merge(routes::stops::routes())
+        .merge(routes::towns::routes())
         .merge(routes::trips::routes())
         .layer(session);
 

@@ -12,4 +12,5 @@ pub mod people;
 pub mod stops;
 #[cfg(feature = "test-clock")]
 pub mod test_clock;
+pub mod towns;
 pub mod trips;

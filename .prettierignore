@@ -3,4 +3,5 @@ web/dist
 test-results
 package-lock.json
 docs
+towns/data
 *.md

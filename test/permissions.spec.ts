@@ -73,6 +73,8 @@ const routes: Record<string, Row> = {
   "POST /api/trips/{trip}/stops": toChange(201, { day: null, name: "Lunch" }),
   "PATCH /api/trips/{trip}/stops/{stop}": toChange(204, { name: "Lunch" }),
   "PUT /api/trips/{trip}/stops/{stop}/place": toChange(204, { day: null, before: null }),
+  "POST /api/trips/{trip}/towns/guess": toChange(200, { address: "45 Main St, Stonington, ME 04681" }),
+  "POST /api/trips/{trip}/towns/search": toChange(200, { name: "Stonington" }),
 };
 
 /** Routes anyone on the internet reaches. The spec has the whole list. */

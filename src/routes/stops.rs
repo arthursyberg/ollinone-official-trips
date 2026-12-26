@@ -21,6 +21,7 @@ use crate::{
     input::{self, Body, TimeOfDay, given},
     order::{self, Place},
     routes::days,
+    town::{self, Town},
 };
 
 const LONGEST_NAME: usize = 120;
@@ -55,6 +56,8 @@ pub struct Stop {
     pub day_id: Option<Uuid>,
     name: String,
     time: Option<TimeOfDay>,
+    address: String,
+    town: Option<Town>,
     note: String,
     skipped: bool,
 }
@@ -67,6 +70,11 @@ struct NewStop {
     name: String,
     time: Option<TimeOfDay>,
     #[serde(default)]
+    address: String,
+    /// `null` for none. If it doesn't say, Trips works it out from the address.
+    #[serde(default, deserialize_with = "given")]
+    town: Option<Option<Town>>,
+    #[serde(default)]
     note: String,
 }
 
@@ -77,6 +85,11 @@ async fn add(
 ) -> Result<(StatusCode, Json<Value>), Error> {
     let name = input::line(&new.name, LONGEST_NAME)?;
     let note = input::text(&new.note, LONGEST_NOTE)?;
+    let address = town::address(&new.address)?;
+    let town = match new.town {
+        Some(picked) => picked,
+        None => town::guess(&app.database, trip, &address).await?.town.map(Town::from),
+    };
     let mut changes = app.database.begin().await?;
     let days = days::lock(&mut changes, trip).await?;
     has_day(&days, new.day)?;
@@ -88,13 +101,16 @@ async fn add(
         return Err(Error::Conflict("too_many_stops"));
     }
     let stop: Uuid = sqlx::query_scalar(
-        "INSERT INTO stops (trip_id, day_id, position, name, time, note) VALUES ($1, $2, 0, $3, $4, $5) RETURNING id",
+        "INSERT INTO stops (trip_id, day_id, position, name, time, note, address, town)
+         VALUES ($1, $2, 0, $3, $4, $5, $6, $7) RETURNING id",
     )
     .bind(trip)
     .bind(new.day)
     .bind(name)
     .bind(new.time)
     .bind(note)
+    .bind(address)
+    .bind(town)
     .fetch_one(&mut *changes)
     .await?;
     order::put(&mut changes, trip, new.day, stop, Place::End).await?;
@@ -111,6 +127,11 @@ struct Changed {
     #[serde(default, deserialize_with = "given")]
     time: Option<Option<TimeOfDay>>,
     #[serde(default, deserialize_with = "given")]
+    address: Option<String>,
+    /// `null` for none. If only the address changes, Trips works it out from that.
+    #[serde(default, deserialize_with = "given")]
+    town: Option<Option<Town>>,
+    #[serde(default, deserialize_with = "given")]
     note: Option<String>,
     #[serde(default, deserialize_with = "given")]
     skipped: Option<bool>,
@@ -124,6 +145,11 @@ async fn change(
 ) -> Result<StatusCode, Error> {
     let name = new.name.map(|name| input::line(&name, LONGEST_NAME)).transpose()?;
     let note = new.note.map(|note| input::text(&note, LONGEST_NOTE)).transpose()?;
+    let address = new.address.map(|address| town::address(&address)).transpose()?;
+    let town = match (new.town, &address) {
+        (None, Some(address)) => Some(town::guess(&app.database, trip, address).await?.town.map(Town::from)),
+        (picked, _) => picked,
+    };
     let mut changes = app.database.begin().await?;
     days::lock(&mut changes, trip).await?;
     let day: Option<Uuid> = sqlx::query_scalar("SELECT day_id FROM stops WHERE id = $1 AND trip_id = $2")
@@ -137,7 +163,8 @@ async fn change(
     }
     sqlx::query(
         "UPDATE stops SET name = coalesce($2, name), time = CASE WHEN $3 THEN $4 ELSE time END,
-             note = coalesce($5, note), skipped = coalesce($6, skipped)
+             note = coalesce($5, note), skipped = coalesce($6, skipped),
+             address = coalesce($7, address), town = CASE WHEN $8 THEN $9 ELSE town END
          WHERE id = $1",
     )
     .bind(stop)
@@ -146,6 +173,9 @@ async fn change(
     .bind(new.time.flatten())
     .bind(note)
     .bind(new.skipped)
+    .bind(address)
+    .bind(town.is_some())
+    .bind(town.flatten())
     .execute(&mut *changes)
     .await?;
     if new.time.is_some() {

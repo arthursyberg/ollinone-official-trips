@@ -1,3 +1,7 @@
+[workspace]
+members = [".", "towns"]
+default-members = [".", "towns"]
+
 [package]
 name = "trips"
 version = "0.1.0"
@@ -24,6 +28,7 @@ serde_json = "1.0.157"
 sha2 = "0.11.3"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "migrate", "macros", "chrono", "uuid"] }
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync", "fs"] }
+towns = { path = "towns" }
 tower = "0.5"
 tower-http = { version = "0.7.1", features = ["fs", "compression-br", "compression-gzip", "set-header"] }
 tracing = "0.1.45"
@@ -37,6 +42,13 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 1
 debug = false
+
+# It searches 238,000 towns, and makes the list for that when it is built.
+[profile.dev.package.towns]
+opt-level = 3
+
+[profile.dev.build-override]
+opt-level = 1
 
 [profile.release]
 strip = true

@@ -15,6 +15,8 @@ RUN npm run build -- ${FEATURES:+--mode test}
 FROM rust:1.100-alpine AS server
 WORKDIR /src
 COPY Cargo.toml Cargo.lock build.rs ./
+# The list of towns, which changes rarely too.
+COPY towns towns
 # Only the dependencies, so that a change to Trips doesn't build them again.
 RUN mkdir src migrations && echo 'fn main() {}' > src/main.rs && cargo build --release --locked && rm -r src
 COPY migrations migrations

@@ -13,6 +13,7 @@ mod look;
 mod order;
 mod routes;
 mod sessions;
+mod town;
 mod users;
 
 use std::{sync::Arc, time::Duration};

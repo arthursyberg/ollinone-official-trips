@@ -9,6 +9,8 @@ interface Stop {
   note: string;
   skipped: boolean;
 }
+/** What a Stop without an address or Town has. */
+const nowhere = { address: "", town: null };
 interface Trip {
   days: { id: string; items: Stop[] }[];
   ideas: Stop[];
@@ -78,7 +80,7 @@ test("a Stop needs only a name, and goes on a Day or among the Ideas", async ({ 
   const id = await plan.add(second, "  Look for sea glass ");
   const idea = await plan.add(null, "Stargazing");
   const trip = await plan.read();
-  const bare = { time: null, note: "", skipped: false };
+  const bare = { time: null, ...nowhere, note: "", skipped: false };
   expect(trip.days.map(({ items }) => items)).toEqual([[], [{ id, name: "Look for sea glass", ...bare }]]);
   expect(trip.ideas).toEqual([{ id: idea, name: "Stargazing", ...bare }]);
 
@@ -213,12 +215,19 @@ test("a Stop's name, time and note change separately, and it can be skipped", as
   const stop = async () => (await plan.read()).days[0]!.items.find((item) => item.id === id);
 
   await plan.change(id, { name: " Lighthouse " });
-  expect(await stop()).toEqual({ id, name: "Lighthouse", time: "09:30", note: "", skipped: false });
+  expect(await stop()).toEqual({ id, name: "Lighthouse", time: "09:30", ...nowhere, note: "", skipped: false });
   await plan.change(id, { note: "Bring a coat" });
   await plan.change(id, { skipped: true });
-  expect(await stop()).toEqual({ id, name: "Lighthouse", time: "09:30", note: "Bring a coat", skipped: true });
+  expect(await stop()).toEqual({
+    id,
+    name: "Lighthouse",
+    time: "09:30",
+    ...nowhere,
+    note: "Bring a coat",
+    skipped: true,
+  });
   await plan.change(id, { note: "", time: null, skipped: false });
-  expect(await stop()).toEqual({ id, name: "Lighthouse", time: null, note: "", skipped: false });
+  expect(await stop()).toEqual({ id, name: "Lighthouse", time: null, ...nowhere, note: "", skipped: false });
   expect(await plan.names(day)).toEqual(["Lighthouse", "10:00 Beach"]);
 
   for (const wrong of [...nonsense, { name: null }, { note: null }, { skipped: null }]) {
