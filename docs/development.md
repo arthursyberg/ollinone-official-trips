@@ -66,7 +66,7 @@ test("what a User sees", async ({ signIn, open, clock, hub }) => {
 });
 ```
 
-`open` fails the test if the page asks any other address for anything. `test/harness/pictures.ts` tells which colors and fonts a part of a page is really drawn with. Every new page gets a `fitsEveryScreen` test, and its main task one with touch alone and one with the keyboard alone, as in `test/screens.spec.ts`.
+`open` fails the test if the page asks any other address for anything. `lose(page, "POST")` loses the page's next request of that kind, to test what it says then. `test/harness/pictures.ts` tells which colors and fonts a part of a page is really drawn with. Every new page gets a `fitsEveryScreen` test, and its main task one with touch alone and one with the keyboard alone, as in `test/screens.spec.ts`.
 
 ## Releasing
 

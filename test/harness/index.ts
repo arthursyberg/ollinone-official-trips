@@ -131,6 +131,22 @@ export const test = base.extend<Fixtures>({
   },
 });
 
+/**
+ * Loses the page's next request of this method to `address`, as a bad connection would.
+ *
+ * Use this and not `route` with `times: 1`. Playwright takes such a route away in the
+ * background once it is used, and a route added meanwhile can go with it, so that the
+ * request it was for gets through. Those here stay, and let everything else pass.
+ */
+export async function lose(page: Page, method: string, address: string | RegExp = "**/api/**") {
+  let lost = false;
+  await page.route(address, (route) => {
+    if (lost || route.request().method() !== method) return route.fallback();
+    lost = true;
+    return route.abort();
+  });
+}
+
 /** Notes every request that leaves `app`, and every one its content security policy stopped. */
 async function watch(context: BrowserContext, app: string, hub: string, outside: string[]) {
   context.on("request", (request) => {
