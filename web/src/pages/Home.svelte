@@ -77,16 +77,23 @@
       </section>
     {/each}
   {/if}
+  {#if trips}<p class="deleted"><a href="/recently-deleted">Recently deleted</a></p>{/if}
 </Page>
 
 {#if planning}<NewTrip bind:open={planning} />{/if}
 
 <style>
-  section + section {
+  section + section,
+  .deleted {
     margin-top: 3rem;
   }
 
-  a {
+  .deleted a {
+    display: inline-block;
+    padding-block: 0.6rem;
+  }
+
+  li a {
     display: block;
     text-decoration: none;
   }

@@ -25,13 +25,3 @@ pub async fn opened_trips(database: &PgPool, clock: &Clock, user: &User) -> sqlx
     .await?;
     Ok(())
 }
-
-/// User Deletion. Erasing someone who is already gone succeeds, because the
-/// Hub may send the same notice again.
-pub async fn erase(database: &PgPool, id: &str) -> sqlx::Result<()> {
-    sqlx::query("DELETE FROM users WHERE id = $1")
-        .bind(id)
-        .execute(database)
-        .await?;
-    Ok(())
-}

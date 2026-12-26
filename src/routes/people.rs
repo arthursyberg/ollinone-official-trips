@@ -96,7 +96,7 @@ async fn list(
 /// Holds the Trip, so that who can see it changes one step at a time, and
 /// gives its Owner.
 async fn lock(changes: &mut Transaction<'_, Postgres>, trip: Uuid) -> Result<String, Error> {
-    sqlx::query_scalar("SELECT owner_id FROM trips WHERE id = $1 FOR UPDATE")
+    sqlx::query_scalar("SELECT owner_id FROM trips WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
         .bind(trip)
         .fetch_optional(&mut **changes)
         .await?

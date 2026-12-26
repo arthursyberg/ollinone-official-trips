@@ -14,7 +14,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use ed25519_dalek::Signature;
 use serde::Deserialize;
 
-use crate::{app::App, error::Error, users};
+use crate::{app::App, erasing, error::Error};
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new().route("/ollinone/notices", post(notice))
@@ -42,7 +42,7 @@ async fn notice(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) ->
         let Some(subject) = notice.subject else {
             return Ok(StatusCode::BAD_REQUEST);
         };
-        users::erase(&app.database, &subject).await?;
+        erasing::user(&app, &subject).await?;
         tracing::info!("erased a User the Hub deleted");
     }
     // Confirms a kind that Trips doesn't know too, or the Hub would keep sending it.
