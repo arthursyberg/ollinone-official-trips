@@ -51,7 +51,13 @@
 
   /** How large 1rem is, which is more on a television. */
   const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const all = () => whole(route, size, still ? { x: 60, y: 30 } : { x: Math.min(90, width / 6), y: 45 });
+  /** All of the Route, but where the map is narrow, beside the buttons and not under them. */
+  function all() {
+    if (still) return whole(route, size, { x: 60, y: 30 });
+    const aside = width < 40 * rem() ? 4 * rem() : 0;
+    const beside = whole(route, { width: width - aside, height }, { x: Math.min(90, width / 8), y: 45 });
+    return kept({ ...beside, x: beside.x + aside / 2 / worldAt(beside.zoom) }, size);
+  }
 
   // All of the Route, unless someone looks at something else.
   const towns = $derived(route.towns.map(({ town }) => town.id).join());
@@ -576,7 +582,15 @@
     color: var(--deep);
   }
 
+  @media (max-width: 24rem) {
+    .moves button:not(.back) {
+      min-width: 2.4rem;
+      padding-inline: 0;
+    }
+  }
+
   .back {
+    white-space: nowrap;
     margin-left: auto;
   }
 </style>

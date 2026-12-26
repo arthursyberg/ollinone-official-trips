@@ -7,7 +7,7 @@
  * is for links, times and the one button that matters most: it reads on light,
  * on panel and under light text. New pairings of text and color must reach a
  * contrast of 4.5 to 1, which test/look.spec.ts checks for every set. sea and
- * land are for maps, and deep text reads on both.
+ * land are for maps, where the names of towns are deep with an edge of land.
  */
 [data-colors="coral"] {
   --ground: #f0503c;
@@ -156,6 +156,6 @@
   /* On a map: borders, those within a country, roads and railways. */
   --border: color-mix(in srgb, var(--deep) 65%, var(--land));
   --region: color-mix(in srgb, var(--deep) 26%, var(--land));
-  --road: color-mix(in srgb, var(--ground) 38%, var(--land));
+  --road: color-mix(in srgb, var(--accent) 35%, var(--land));
   --rail: color-mix(in srgb, var(--deep) 40%, var(--land));
 }

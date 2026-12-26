@@ -66,6 +66,9 @@ export function draw(
 ) {
   const { width, height } = size;
   const world = worldAt(view.zoom);
+  // On a television everything is larger, and so it shows as much as on a screen that is nearer.
+  const larger = style.rem / 16;
+  const zoom = view.zoom - Math.log2(larger);
   context.fillStyle = style.sea;
   context.fillRect(-width / 2, -height / 2, width, height);
   context.lineJoin = "round";
@@ -114,21 +117,21 @@ export function draw(
         context.scale(scale, scale);
         const line = (path: Path2D, color: string, thick: number, dash: number[] = []) => {
           context.strokeStyle = color;
-          context.lineWidth = thick / scale;
-          context.setLineDash(dash.map((part) => part / scale));
+          context.lineWidth = (thick * larger) / scale;
+          context.setLineDash(dash.map((part) => (part * larger) / scale));
           context.stroke(path);
         };
         for (const shape of tile.shapes) {
-          if (shape.kind !== kind || shape.from > view.zoom) continue;
+          if (shape.kind !== kind || shape.from > zoom) continue;
           if (kind === "land" || kind === "lake") {
             context.fillStyle = kind === "land" ? style.land : style.sea;
             context.fill(shape.path);
             line(shape.shore!, style.shore, kind === "land" ? 1.6 : 0.8);
-          } else if (kind === "river") line(shape.path, style.sea, view.zoom < 5 ? 0.8 : 1.3);
+          } else if (kind === "river") line(shape.path, style.sea, zoom < 5 ? 0.8 : 1.3);
           else if (kind === "region") line(shape.path, style.region, 1);
           // The smaller roads are thinner.
           else if (kind === "road") line(shape.path, style.road, shape.from < 5.5 ? 1.8 : 1.1);
-          else if (kind === "rail") line(shape.path, style.rail, 1, view.zoom > 7 ? [4, 3] : []);
+          else if (kind === "rail") line(shape.path, style.rail, 1, zoom > 7 ? [4, 3] : []);
           else line(shape.path, style.border, 1.1, kind === "border" ? [] : [4, 4]);
         }
         context.restore();
@@ -138,9 +141,9 @@ export function draw(
   function routeLines() {
     context.save();
     context.strokeStyle = style.route;
-    context.lineWidth = still ? 3 : 4.5;
+    context.lineWidth = (still ? 3 : 4.5) * larger;
     context.lineCap = "round";
-    context.setLineDash([0, still ? 6 : 9]);
+    context.setLineDash([0, (still ? 6 : 9) * larger]);
     for (const line of route) {
       const first = onMap(line[0]!, view);
       // It may come in from the side, on its way round the world.
@@ -164,20 +167,20 @@ export function draw(
     for (const { place, tile } of tiles) {
       const { left, top, wide } = cornerOf(place);
       for (const town of tile.towns)
-        if (town.from <= view.zoom)
+        if (town.from <= zoom)
           towns.push({ ...town, left: left + (town.x / EXTENT) * wide, top: top + (town.y / EXTENT) * wide });
     }
     towns.sort((a, b) => a.from - b.from);
     const full = [...taken];
     for (const { name, left, top } of towns) {
       if (Math.abs(left) > width / 2 || Math.abs(top) > height / 2) continue;
-      const dot = { left: left - 4, right: left + 4, top: top - 4, bottom: top + 4 };
+      const dot = { left: left - 6, right: left + 6, top: top - 6, bottom: top + 6 };
       if (full.some((box) => meet(box, dot))) continue;
       const box = {
-        left: left - 4,
-        right: left + 7 + context.measureText(name).width,
-        top: top - text * 0.7,
-        bottom: top + text * 0.7,
+        left: left - 6,
+        right: left + 14 + context.measureText(name).width,
+        top: top - text * 0.9,
+        bottom: top + text * 0.9,
       };
       if (full.some((other) => meet(other, box))) continue;
       full.push(box);

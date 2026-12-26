@@ -106,6 +106,12 @@ test("the map is drawn in the colors of the Look, with the Route on it", async (
     expect(picture.share(plum.land)).toBeGreaterThan(0.2);
     expect(picture.share(coral.sea)).toBeLessThan(0.01);
   }).toPass();
+  // It has them from the start too.
+  await page.reload();
+  await expect(marker(page, "1 Portland")).toBeVisible();
+  await expect(async () => {
+    expect((await pictureOf(page, map(page))).share(plum.sea)).toBeGreaterThan(0.2);
+  }).toPass();
 });
 
 test("a page loads only the part of the map it shows, in the detail it shows", async ({ signIn, open }) => {
