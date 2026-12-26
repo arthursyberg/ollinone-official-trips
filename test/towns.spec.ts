@@ -76,6 +76,13 @@ test("a guess prefers what is near the Trip's other Towns", async ({ signIn }) =
   expect(await portland()).toBe("Portland, Maine, United States");
 });
 
+test("a guess prefers what is near a Postcard's Town too, though the Trip no longer goes there", async ({ signIn }) => {
+  const trip = await newTrip(await signIn("ana"));
+  const [bath] = await trip.search("Bath, Maine");
+  expect((await trip.post("/postcards", { town: bath!.id, message: "Pie", to: "", photos: [] })).status()).toBe(201);
+  expect(called((await trip.guess("12 Congress Street, Portland")).town!)).toBe("Portland, Maine, United States");
+});
+
 test("the list is searched by the start of a name in English or there, and by region or country", async ({
   signIn,
 }) => {
