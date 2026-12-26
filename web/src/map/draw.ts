@@ -140,8 +140,6 @@ export function draw(
 
   function routeLines() {
     context.save();
-    context.strokeStyle = style.route;
-    context.lineWidth = (still ? 3 : 4.5) * larger;
     context.lineCap = "round";
     context.setLineDash([0, (still ? 6 : 9) * larger]);
     for (const line of route) {
@@ -152,6 +150,12 @@ export function draw(
         if (Math.max(...xs) < -width / 2 || Math.min(...xs) > width / 2) continue;
         context.beginPath();
         line.forEach(({ y }, i) => context.lineTo(xs[i]!, (y - view.y) * world));
+        // An edge of land sets it off from the sea.
+        context.strokeStyle = style.land;
+        context.lineWidth = (still ? 4.4 : 6.5) * larger;
+        context.stroke();
+        context.strokeStyle = style.route;
+        context.lineWidth = (still ? 3 : 4.5) * larger;
         context.stroke();
       }
     }
