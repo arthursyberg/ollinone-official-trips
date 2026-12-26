@@ -42,6 +42,13 @@ interface Fixtures {
   open: (person: Person | null, path?: string, options?: BrowserContextOptions) => Promise<Page>;
   /** Every address outside Trips that a page asked for or tried to. The test fails if any is left here. */
   outside: string[];
+  /**
+   * Makes a Trip that has one of everything a Trip can hold, and gives its
+   * address. The tests of erasing use it, so what is new in a Trip goes here.
+   */
+  fullTrip: (owner: Person, name?: string) => Promise<string>;
+  /** File storage, until an upload of its own can fill it: `add` keeps a file for the Trip at this address. */
+  files: { add(trip: string): Promise<void>; count(): Promise<number> };
   /** For `clock`: the browsers `open` opened. */
   browsers: BrowserContext[];
 }
@@ -63,6 +70,35 @@ export const test = base.extend<Fixtures>({
   },
 
   browsers: async ({}, use) => use([]),
+
+  fullTrip: async ({ files }, use) => {
+    await use(async (owner, name = "Maine") => {
+      const ask = async (method: "get" | "post", path: string, data?: unknown) => {
+        const response = await owner.api[method](path, { data });
+        if (!response.ok()) throw new Error(`${method} ${path}: ${response.status()}`);
+        return response.json();
+      };
+      const { id } = await ask("post", "/api/trips", { name, days: 3, startsOn: "2026-09-12" });
+      const trip = `/api/trips/${id}`;
+      const { days } = await ask("get", trip);
+      await ask("post", `${trip}/stops`, { day: days[1].id, name: "Lighthouse", time: "09:30" });
+      await ask("post", `${trip}/stops`, { day: null, name: "Whale watching" });
+      await files.add(trip);
+      return trip;
+    });
+  },
+
+  files: async ({ trips }, use) => {
+    const ask = async (path: string, method: string) => {
+      const response = await fetch(`${trips.url}/test/files${path}`, { method });
+      if (!response.ok) throw new Error(`file storage: ${response.status}`);
+      return response.text();
+    };
+    await use({
+      add: async (trip) => void (await ask(`/${trip.split("/").at(-1)}`, "POST")),
+      count: async () => Number(await ask("", "GET")),
+    });
+  },
 
   clock: [
     async ({ hub, trips, browsers }, use) => {
@@ -130,6 +166,22 @@ export const test = base.extend<Fixtures>({
     for (const context of browsers) await context.close();
   },
 });
+
+/**
+ * Loses the page's next request of this method to `address`, as a bad connection would.
+ *
+ * Use this and not `route` with `times: 1`. Playwright takes such a route away in the
+ * background once it is used, and a route added meanwhile can go with it, so that the
+ * request it was for gets through. Those here stay, and let everything else pass.
+ */
+export async function lose(page: Page, method: string, address: string | RegExp = "**/api/**") {
+  let lost = false;
+  await page.route(address, (route) => {
+    if (lost || route.request().method() !== method) return route.fallback();
+    lost = true;
+    return route.abort();
+  });
+}
 
 /** Notes every request that leaves `app`, and every one its content security policy stopped. */
 async function watch(context: BrowserContext, app: string, hub: string, outside: string[]) {

@@ -69,6 +69,7 @@ pub fn router(app: Arc<App>) -> Router {
     let signed_in = Router::new()
         .merge(routes::me::routes())
         .merge(routes::days::routes())
+        .merge(routes::deleted::routes())
         .merge(routes::events::routes())
         .merge(routes::pages::routes())
         .merge(routes::people::routes())
@@ -88,7 +89,9 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(routes::health::routes())
         .merge(routes::notices::routes());
     #[cfg(feature = "test-clock")]
-    let machines = machines.merge(routes::test_clock::routes());
+    let machines = machines
+        .merge(routes::test_clock::routes())
+        .merge(routes::test_files::routes());
 
     signed_in
         .merge(open)

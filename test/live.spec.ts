@@ -127,6 +127,25 @@ test("a stream ends when its session is due for renewal, and the Hub is asked be
   expect((await listen(theo, trip)).status).toBe(401);
 });
 
+test("deleting a Trip ends its streams, and once it is back they can start again", async ({ signIn, listen }) => {
+  const [nora, theo] = [await signIn("Nora"), await signIn("Theo")];
+  const trip = await make(nora);
+  await share(nora, trip, theo);
+  const streams = [await listen(nora, trip), await listen(theo, trip)];
+  for (const stream of streams) await expect.poll(stream.changes, SOON).toBe(1);
+  expect((await nora.api.delete(trip)).status()).toBe(204);
+  for (const stream of streams) await expect.poll(() => stream.ended, SOON).toBe(true);
+  expect(streams.map((stream) => stream.changes())).toEqual([1, 1]);
+  expect((await listen(theo, trip)).status).toBe(404);
+
+  const restore = trip.replace("trips", "recently-deleted") + "/restore";
+  expect((await nora.api.post(restore)).status()).toBe(204);
+  const back = await listen(theo, trip);
+  await expect.poll(back.changes, SOON).toBe(1);
+  await addStop(nora.api, trip);
+  await expect.poll(back.changes, SOON).toBe(2);
+});
+
 test("User Deletion ends the User's streams, and says so to whoever saw their Trips", async ({
   signIn,
   listen,

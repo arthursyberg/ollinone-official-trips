@@ -1,14 +1,14 @@
 /** Dates without a time, written as the server does: `2026-09-12`. */
 
-function here() {
-  const now = new Date();
+/** The date it is at that moment, where the browser is. */
+export function dateOf(moment: Date) {
   const two = (number: number) => `${number}`.padStart(2, "0");
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  return `${moment.getFullYear()}-${two(moment.getMonth() + 1)}-${two(moment.getDate())}`;
 }
 
 /** Today, where the browser is. It follows a page that stays open overnight. */
-export const today = $state({ date: here() });
-setInterval(() => (today.date = here()), 60_000);
+export const today = $state({ date: dateOf(new Date()) });
+setInterval(() => (today.date = dateOf(new Date())), 60_000);
 
 /** How many days `to` is after `from`. */
 export const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;

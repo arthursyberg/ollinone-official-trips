@@ -52,7 +52,7 @@ impl Live {
     }
 
     /// For what changes Trips without naming one in its address, such as User
-    /// Deletion or a daily job. Call it once the change is saved.
+    /// Deletion or the job in `src/erasing.rs`. Call it once the change is saved.
     pub fn anything_changed(&self) {
         self.tell(News::Anything);
     }

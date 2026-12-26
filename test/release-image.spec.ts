@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { expect, test as base } from "./harness/index.ts";
 import { manifest } from "./harness/manifest.ts";
 
@@ -28,11 +29,15 @@ test("signs a User in, and stops in time when asked to", async ({ signIn, trips 
   expect(Date.now() - asked).toBeLessThan(9_000);
 });
 
-test("nobody can set its clock", async ({ signIn, stranger, hub }) => {
+test("nobody can set its clock or add to its file storage", async ({ signIn, stranger, hub }) => {
   const ana = await signIn("ana");
   const tomorrow = { now: new Date(Date.now() + 24 * 3600_000) };
   expect((await stranger.post("/test/clock", { data: tomorrow })).status()).toBe(401);
   expect((await ana.api.post("/test/clock", { data: tomorrow })).status()).toBe(404);
+
+  const files = `/test/files/${randomUUID()}`;
+  expect((await stranger.post(files)).status()).toBe(401);
+  expect((await ana.api.post(files)).status()).toBe(404);
 
   // A day later the session would have to be renewed.
   expect((await ana.api.get("/api/me")).status()).toBe(200);
