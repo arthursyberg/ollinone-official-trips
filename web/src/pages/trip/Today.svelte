@@ -3,6 +3,7 @@
   import { long } from "../../dates.svelte.ts";
   import Empty from "../../parts/Empty.svelte";
   import Icon from "../../parts/Icon.svelte";
+  import type { Postcard } from "../../postcards.ts";
   import { go } from "../../router.svelte.ts";
   import { at } from "../../today.ts";
   import { isMoment, mayChange, stopsOn, type Day } from "../../trip.svelte.ts";
@@ -10,6 +11,7 @@
   import AddPhotos from "./AddPhotos.svelte";
   import EntryForm from "./EntryForm.svelte";
   import type { TabProps } from "./tabs.ts";
+  import PostcardForm from "./PostcardForm.svelte";
   import TodayRow from "./TodayRow.svelte";
 
   let { trip, open }: TabProps = $props();
@@ -41,7 +43,14 @@
   const roomy = matchMedia("(min-width: 60rem)").matches;
 
   let writing = $state(false);
-  let added = $state(false);
+  let postcard = $state.raw<{ card: Postcard; another: boolean }>();
+  /** What something was just added to. */
+  let added = $state<"" | "journal" | "postcards">("");
+
+  /** Where today is spent. Of two Towns with one name, the one the Trip came to last. */
+  const town = $derived(trip.postcards.findLast(({ town, days }) => days.length && town.name === now.town)?.town);
+  const cards = $derived(trip.postcards.filter((card) => card.town.id === town?.id));
+  const mine = $derived(cards.findLast((card) => card.mine));
 </script>
 
 {#snippet rows(day: Day)}
@@ -63,13 +72,24 @@
     </section>
     <div class="beside">
       {#if mayChange(trip)}
-        <!-- The one for the Town's Postcard goes first, in `accent` and as wide as both. -->
+        {#if town}
+          <button
+            class="accent wide write"
+            onclick={() => ([postcard, added] = [{ card: mine ?? cards[0]!, another: !mine && !!cards[0]!.id }, ""])}
+          >
+            {mine ? "Change" : "Write"}
+            {town.name}’s postcard
+          </button>
+        {/if}
         <div class="buttons add">
-          <button class="soft" onclick={() => ([writing, added] = [true, false])}>Add a note</button>
+          <button class="soft" onclick={() => ([writing, added] = [true, ""])}>Add a note</button>
           <AddPhotos adding={open.adding} onpicked={() => go(`/trips/${trip.id}/journal`)} />
         </div>
         <p class="added" role="status">
-          {#if added}Added to the journal. <a href="/trips/{trip.id}/journal">Have a look</a>{/if}
+          {#if added === "journal"}Added to the journal. <a href="/trips/{trip.id}/journal">Have a look</a>{/if}
+          {#if added === "postcards"}
+            Your postcard is ready. <a href="/trips/{trip.id}/postcards">Have a look</a>
+          {/if}
         </p>
       {/if}
       {#if tomorrow}
@@ -99,7 +119,10 @@
 {/if}
 
 {#if writing && (mayChange(trip) || typed.any)}
-  <EntryForm {open} load={async () => {}} onclose={(saved) => ([writing, added] = [false, saved])} />
+  <EntryForm {open} load={async () => {}} onclose={(saved) => ([writing, added] = [false, saved ? "journal" : ""])} />
+{/if}
+{#if postcard && (mayChange(trip) || typed.any)}
+  <PostcardForm {open} {...postcard} onclose={(saved) => ([postcard, added] = [undefined, saved ? "postcards" : ""])} />
 {/if}
 
 <style>
@@ -121,6 +144,10 @@
 
   .nothing {
     padding-block: 1.25rem;
+  }
+
+  .write {
+    margin-bottom: 0.6rem;
   }
 
   .add > :global(button) {

@@ -18,6 +18,7 @@
   import AddPhotos from "./AddPhotos.svelte";
   import ChooseLetters from "./ChooseLetters.svelte";
   import Entries from "./Entries.svelte";
+  import TripPostcards from "./TripPostcards.svelte";
   import type { ScreenProps } from "./tabs.ts";
 
   let { trip, open, actions }: ScreenProps = $props();
@@ -28,6 +29,7 @@
   $effect.pre(() => {
     if (over || !typed.any) shown = over;
   });
+  const cards = $derived(trip.postcards);
   const towns = $derived(trip.route.towns.map(({ town }) => town.name));
 
   /** Such as `Six days in September with Nora and Theo`. */
@@ -59,8 +61,18 @@
       {/if}
     </div>
 
-    <!-- The Postcards go here, above the line, with a title like "Four towns, four postcards" in the lettering font. -->
     <div class="story">
+      <section class={{ postcards: cards.length }}>
+        {#if cards.length}
+          <h2>
+            {count(new Set(cards.map(({ town }) => town.id)).size, "town")}, {count(
+              cards.length,
+              "postcard",
+            ).toLowerCase()}
+          </h2>
+        {/if}
+        <TripPostcards {trip} {open} small />
+      </section>
       <Entries {trip} {open} stops bind:this={entries}>
         {#snippet empty()}
           <Empty title="Nothing written down yet">
@@ -140,6 +152,12 @@
     border-color: transparent;
     background: var(--soft);
     color: var(--deep);
+  }
+
+  .postcards {
+    margin-bottom: 2rem;
+    padding-bottom: 2rem;
+    border-bottom: 2px solid var(--second);
   }
 
   details {

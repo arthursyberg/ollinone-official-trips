@@ -26,6 +26,14 @@
   const trip = $derived(open.trip);
   const now = $derived(trip && at(trip));
 
+  /** A new Day may be the first in a Town, which has a Postcard from then on. */
+  const day = $derived(now && `${now.phase} ${now.day}`);
+  let asked: string | undefined;
+  $effect(() => {
+    if (asked && day && day !== asked) void open.load();
+    asked = day ?? asked;
+  });
+
   /**
    * The tab for the Trip's address without one. It is chosen on the way there
    * and then stays, so that midnight takes nobody off what they are doing.

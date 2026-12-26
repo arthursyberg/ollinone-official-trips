@@ -67,5 +67,5 @@ A **User** who is going on a **Trip**, picked from those who can see it. Seeing 
 _Avoid_: Passenger, participant, attendee
 
 **Removed user**:
-How the **Journal** credits someone who lost access to the **Trip** but is still on the **Hub**. Someone deleted from the **Hub** is credited as "deleted user" instead.
+How the **Journal** and **Postcards** credit someone who lost access to the **Trip** but is still on the **Hub**. Someone deleted from the **Hub** is credited as "deleted user" instead.
 _Avoid_: Former member, ex-traveler

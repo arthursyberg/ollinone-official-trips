@@ -3,6 +3,7 @@ import { api, Refused } from "./api.ts";
 import { latest } from "./latest.ts";
 import { follow } from "./live.ts";
 import type { Look } from "./look.ts";
+import type { Postcard } from "./postcards.ts";
 import type { Turn } from "./today.ts";
 import type { Town } from "./town.ts";
 
@@ -132,6 +133,8 @@ export interface Trip {
     /** Whether someone chose them. If not, Trips took some from the whole Journal. */
     chosen: boolean;
   };
+  /** One for each Town from the first Day there, and those from Towns it no longer goes to last. */
+  postcards: Postcard[];
   /** Who is going, for those who may see whom a Booking is for. */
   travelers: { id: string; username: string }[] | null;
 }
@@ -140,7 +143,9 @@ export interface Trip {
 export const mayChange = ({ role }: Pick<Trip, "role">) => role !== "viewer";
 
 /** A Trip as the list of them has it, with only the number of Days. */
-export type ListedTrip = Omit<Trip, "days" | "ideas" | "bookings" | "route" | "travelers"> & { days: number };
+export type ListedTrip = Omit<Trip, "days" | "ideas" | "bookings" | "route" | "postcards" | "travelers"> & {
+  days: number;
+};
 
 /** The most Days a Trip can have. */
 export const MOST_DAYS = 366;

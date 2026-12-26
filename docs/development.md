@@ -62,6 +62,8 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 
 **The photos in the letters of a name.** `src/letters.rs` says which ones: those that someone chose, or else some from the whole Journal. Pages get them as the Trip's `letters`, and `inLettersOf(trip)` in `web/src/journal.ts` has their addresses for `photos` of a `<Page>` or `<Greetings>`. A chosen one is a mark on its entry, so it is gone when the entry is, and leaves no hole.
 
+**A Postcard.** `src/postcards.rs` says which ones a Trip has. An untouched one is never stored: it is made up each time for a Town of the Route from the first Day there, with the photos that the Journal has of it, and only while nobody has one from that Town. The first change is a `POST` that makes it the author's, and every later one a `PATCH`. The table keeps the Town and not the Day, so a card stays when its Town leaves the Trip, and only what is stamped on it changes. In a page, `web/src/postcards.ts` has the front of a card for `<Greetings>` and whom it is from, `<Postcard>` turns one over, and `TripPostcards.svelte` shows a Trip's, for their tab and for the Keepsake. Nanum Pen Script has only plain letters, so `PostcardBack.svelte` writes a card with any others in Playpen Sans.
+
 **A photo.** `src/photo.rs` decodes what was uploaded and writes the pixels to new files, so that nothing else in it is kept, and never puts the upload itself in file storage. It takes one at a time, however many arrive. The browser shrinks photos in `web/src/shrink.ts`, reads when and where they were taken in `taken.ts`, and `adding.svelte.ts` sends them. Only the Town that `POST /towns/nearest` answers goes on from there, never the location. `test/photos` has photos with everything in them that must not be kept.
 
 **Something with an address or a Town.** Store `address text` and `town integer`, as `stops` does, and use `Town` and `address()` from `src/town.rs`. In a form, `<AddressAndTown>` asks for both, or without an `address` for the Town only. While its `town` is `undefined`, leave the Town out when saving, and work it out on the server as `src/routes/stops.rs` does. `<AddressLink>` opens an address in a map. Add what you store to `town::of`, whose Towns make a guess prefer what is near them. `towns::nearest(lat, lon)` gives the Town of a place.
@@ -87,6 +89,7 @@ Both kinds of test run reach Trips the same way, over HTTP, with a real PostgreS
 | Some photos out of many, in an order | `<ChoosePhotos>` |
 | A Trip or Postcard as a card | `<Greetings>` in `<ul class="greetings">` |
 | One of the 10 backgrounds | `<Background>`, as the first thing in a box with `position: relative` |
+| Postcards beside each other, and one to turn over | `<PostcardList>`, `<PostcardViewer>` |
 | Forms | `<Field>`, `<Choices>`, `<label class="check">` |
 | Something over the page | `<Dialog>`, `<Menu>`, `<PhotoViewer>` |
 | Nothing there yet, or something wrong | `<Loading>`, `<Empty>`, `<Problem>` |

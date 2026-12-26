@@ -34,7 +34,8 @@ export const inLettersOf = ({ id, letters }: Pick<Trip, "id" | "letters">) =>
   letters.photos.map((photo) => photoAt(id, photo, "small"));
 
 /** Whom an entry is credited to. */
-export const creditOf = ({ author, left }: Entry) => author ?? (left === "hub" ? "Deleted user" : "Removed user");
+export const creditOf = ({ author, left }: Pick<Entry, "author" | "left">) =>
+  author ?? (left === "hub" ? "Deleted user" : "Removed user");
 
 /** The same with where it was, as in `Theo, at Pemaquid Point` or `Theo, in Camden`. */
 export function captionOf(entry: Entry, trip: Trip): string {

@@ -38,6 +38,8 @@ pub struct Postcard {
     to: String,
     /// The ids of their entries, in order.
     photos: Vec<Uuid>,
+    /// What they show, as far as someone described them.
+    shows: Vec<String>,
 }
 
 /// Every Postcard of a Trip, by Town in the order of the Route, and then those
@@ -56,7 +58,9 @@ pub async fn of(
              username AS author,
              CASE WHEN author_id IS NULL THEN 'hub' WHEN username IS NULL THEN 'trip' END AS left,
              author_id IS NOT DISTINCT FROM $2 AS mine,
-             ARRAY(SELECT entry_id FROM postcard_photos WHERE postcard_id = postcards.id ORDER BY place) AS photos
+             ARRAY(SELECT entry_id FROM postcard_photos WHERE postcard_id = postcards.id ORDER BY place) AS photos,
+             ARRAY(SELECT text FROM postcard_photos JOIN entries ON entries.id = entry_id
+                 WHERE postcard_id = postcards.id AND text <> '' ORDER BY place) AS shows
          FROM postcards
          LEFT JOIN trip_people ON trip_people.trip_id = postcards.trip_id AND user_id = author_id
          LEFT JOIN users ON users.id = user_id
@@ -78,7 +82,7 @@ pub async fn of(
         }
     }
     let untouched = |visited: &&Visited| !by_town.contains_key(&visited.town) && visited.days[0] <= begun;
-    let mut photos = if route.towns.iter().any(|visited| untouched(&visited)) {
+    let photos = if route.towns.iter().any(|visited| untouched(&visited)) {
         photos_by_town(now, trip, plan).await?
     } else {
         HashMap::new()
@@ -88,10 +92,8 @@ pub async fn of(
         let mut from_here = match by_town.remove(&visited.town) {
             Some(cards) => cards,
             None if visited.days[0] <= begun => {
-                vec![untouched_from(
-                    visited.town,
-                    photos.remove(&visited.town).unwrap_or_default(),
-                )]
+                let there = photos.get(&visited.town).map_or(&[][..], Vec::as_slice);
+                vec![untouched_from(visited, there)]
             }
             None => continue,
         };
@@ -105,11 +107,21 @@ pub async fn of(
     Ok(cards)
 }
 
-fn untouched_from(town: Town, photos: Vec<Photo>) -> Postcard {
-    let letters = letters::count_in(town.name().unwrap_or_default());
+/// A photo, and what it shows.
+type Described = (Photo, String);
+
+fn untouched_from(visited: &Visited, there: &[Described]) -> Postcard {
+    let all: Vec<Photo> = there.iter().map(|&(photo, _)| photo).collect();
+    let letters = letters::count_in(visited.town.name().unwrap_or_default());
+    let photos: Vec<Uuid> = letters::some_of(&all, letters).iter().map(|photo| photo.id).collect();
+    let shows = there
+        .iter()
+        .filter(|(photo, text)| photos.contains(&photo.id) && !text.is_empty())
+        .map(|(_, text)| text.clone())
+        .collect();
     Postcard {
         id: None,
-        town,
+        town: visited.town,
         days: Vec::new(),
         date: None,
         author: None,
@@ -117,10 +129,8 @@ fn untouched_from(town: Town, photos: Vec<Photo>) -> Postcard {
         mine: false,
         message: String::new(),
         to: String::new(),
-        photos: letters::some_of(&photos, letters)
-            .iter()
-            .map(|photo| photo.id)
-            .collect(),
+        photos,
+        shows,
     }
 }
 
@@ -130,19 +140,19 @@ async fn photos_by_town(
     now: &mut Transaction<'_, Postgres>,
     trip: Uuid,
     plan: &Plan,
-) -> sqlx::Result<HashMap<Town, Vec<Photo>>> {
-    let photos: Vec<(Uuid, Uuid, Option<Town>)> = sqlx::query_as(
-        "SELECT entries.id, entries.day_id, coalesce(entries.town, stops.town)
+) -> sqlx::Result<HashMap<Town, Vec<Described>>> {
+    let photos: Vec<(Uuid, Uuid, Option<Town>, String)> = sqlx::query_as(
+        "SELECT entries.id, entries.day_id, coalesce(entries.town, stops.town), text
          FROM entries JOIN days ON days.id = entries.day_id LEFT JOIN stops ON stops.id = stop_id
          WHERE entries.trip_id = $1 AND photo IS NOT NULL ORDER BY days.position, entries.made",
     )
     .bind(trip)
     .fetch_all(&mut **now)
     .await?;
-    let mut by_town: HashMap<Town, Vec<Photo>> = HashMap::new();
-    for (id, day, town) in photos {
+    let mut by_town: HashMap<Town, Vec<Described>> = HashMap::new();
+    for (id, day, town, text) in photos {
         if let Some(town) = town.or_else(|| only_town_on(plan, day)) {
-            by_town.entry(town).or_default().push(Photo { id, day });
+            by_town.entry(town).or_default().push((Photo { id, day }, text));
         }
     }
     Ok(by_town)

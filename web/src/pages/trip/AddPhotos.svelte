@@ -21,7 +21,7 @@
   hidden
   aria-label="Photos"
   onchange={() => {
-    adding.pick(input.files ?? []);
+    void adding.pick(input.files ?? []);
     // So that the same file can be picked again.
     input.value = "";
     onpicked?.();

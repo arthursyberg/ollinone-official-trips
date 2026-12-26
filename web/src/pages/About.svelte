@@ -34,6 +34,12 @@
       license: "SIL Open Font License 1.1",
       text: () => import("@fontsource/nanum-pen-script/LICENSE?raw"),
     },
+    {
+      name: "Playpen Sans",
+      by: "the Playpen Sans Project Authors",
+      license: "SIL Open Font License 1.1",
+      text: () => import("@fontsource/playpen-sans/LICENSE?raw"),
+    },
   ];
   /** Those of the itinerary PDF only, which come from fonts/. */
   const pdfFonts = [

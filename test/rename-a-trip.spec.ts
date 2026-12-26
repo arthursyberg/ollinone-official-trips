@@ -38,7 +38,7 @@ test("an Editor renames a Trip with touch alone, and it shows everywhere at once
     await expect(named(each, "Maine")).toBeVisible(SOON);
     await expect(each).toHaveTitle("Maine · Trips");
   }
-  await page.getByRole("link", { name: "Trips", exact: true }).tap();
+  await page.getByRole("link", { name: "Trips", exact: true }).first().tap();
   await expect(page.getByRole("link", { name: "Maine" })).toBeVisible();
 });
 

@@ -4,6 +4,7 @@
   import Home from "./pages/Home.svelte";
   import HubSilent from "./pages/HubSilent.svelte";
   import NotFound from "./pages/NotFound.svelte";
+  import Postcards from "./pages/Postcards.svelte";
   import RecentlyDeleted from "./pages/RecentlyDeleted.svelte";
   import SignedOut from "./pages/SignedOut.svelte";
   import Trip from "./pages/Trip.svelte";
@@ -14,6 +15,7 @@
   const pages: Record<string, Page> = {
     "/": Home,
     "/about": About,
+    "/postcards": Postcards,
     "/recently-deleted": RecentlyDeleted,
     "/trips/:trip": Trip,
     // One of the tabs in pages/trip/tabs.ts.

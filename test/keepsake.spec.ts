@@ -49,7 +49,7 @@ test("a Trip opens as its Keepsake from the day after its last Day", async ({ si
   await clock.set("2026-09-16T04:00:00Z");
   await page.goto(maine.page);
   await expect(title(page)).toHaveAccessibleName("Greetings from Maine");
-  await expect(tabs(page)).toHaveText([/Keepsake/, /Plan/, /Bookings/, /Map/, /Journal/]);
+  await expect(tabs(page)).toHaveText([/Keepsake/, /Plan/, /Bookings/, /Map/, /Postcards/, /Journal/]);
   await expect(tabs(page).first()).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Four days in September with Nora and Theo" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Map of the route through Portland, Camden and Bristol" })).toBeVisible();
@@ -181,7 +181,10 @@ test("everything can still be changed, by whoever may, and a Viewer only looks",
   const viewer = await open(vera, maine.page);
   await expect(viewer.getByText("Eleven lighthouses")).toBeVisible();
   await expect(viewer.getByRole("heading", { name: "Four days in September", exact: true })).toBeVisible();
-  await expect(viewer.getByRole("main").getByRole("button")).toHaveText([/Open large/, "Itinerary PDF"]);
+  await expect(viewer.getByRole("main").getByRole("button")).toHaveText([
+    ...[/^Postcard from/, /^Postcard from/, /^Postcard from/],
+    ...[/Open large/, "Itinerary PDF"],
+  ]);
 
   const page = await open(nora, maine.page);
   await button(page, "Add a note").click();

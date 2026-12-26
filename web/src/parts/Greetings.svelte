@@ -18,7 +18,7 @@
   let { look, name, photos = [], cover }: Props = $props();
   let failed = $state("");
 
-  /** Whether the card is on the screen or about to be. A long list doesn't load all of its photos at once. */
+  /** Whether the card is on the screen or about to be. A long list doesn't draw all of its letters and photos at once. */
   let near = $state(false);
   let card: HTMLElement;
   $effect(() => {
@@ -31,15 +31,17 @@
 <div class="greetings-card" bind:this={card} data-colors={look.colors}>
   <div class={["art", { covered: cover }]}>
     {#if cover && cover !== failed}
-      <img src={cover} alt="" onerror={() => (failed = cover)} />
+      <img src={near ? cover : undefined} alt="" onerror={() => (failed = cover)} />
     {:else}
       <Background background={look.background} />
     {/if}
     <div class="name">
-      {#if cover}
+      {#if !near}
+        <span class="spoken">{cover ? name : `Greetings from ${name}`}</span>
+      {:else if cover}
         <Lettering {name} plain centered room={1} />
       {:else}
-        <Lettering {name} photos={near ? photos : []} above="Greetings from" centered room={1.5} />
+        <Lettering {name} {photos} above="Greetings from" centered room={1.5} />
       {/if}
     </div>
   </div>

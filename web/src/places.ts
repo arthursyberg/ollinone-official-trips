@@ -10,4 +10,7 @@ export interface Link {
 }
 
 /** Where the bar on top of every page leads. With one place it shows none, as the name Trips leads there. */
-export const places: Link[] = [{ href: "/", label: "Trips" }];
+export const places: Link[] = [
+  { href: "/", label: "Trips" },
+  { href: "/postcards", label: "Postcards" },
+];

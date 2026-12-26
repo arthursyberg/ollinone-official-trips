@@ -12,8 +12,9 @@ interface Trip {
   bookings: unknown[];
   travelers: unknown[] | null;
   route: unknown;
+  postcards: unknown[];
 }
-type Listed = Omit<Trip, "days" | "ideas" | "bookings" | "travelers" | "route"> & { days: number };
+type Listed = Omit<Trip, "days" | "ideas" | "bookings" | "travelers" | "route" | "postcards"> & { days: number };
 
 /** Makes a Trip and gives its address. */
 async function make(person: Person, trip: Record<string, unknown> = {}): Promise<string> {

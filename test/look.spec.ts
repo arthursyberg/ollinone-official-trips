@@ -37,6 +37,8 @@ for (const [set, [ground, second, shape]] of Object.entries(sets)) {
 
 test("every font comes from Trips itself", async ({ signIn, open }) => {
   const page = await open(await signIn("ana"), "/parts?name=Maine");
+  // A card is drawn once it is near the screen.
+  await page.locator(".greetings").first().scrollIntoViewIfNeeded();
   const texts = {
     "Pemaquid Point Lighthouse": ["Figtree Light"],
     "Add a booking": ["Bowlby One"],

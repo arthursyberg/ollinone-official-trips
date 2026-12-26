@@ -3,6 +3,7 @@
 @import "@fontsource/bowlby-one/400.css";
 @import "@fontsource/yellowtail/400.css";
 @import "@fontsource/nanum-pen-script/400.css";
+@import "@fontsource/playpen-sans/400.css";
 
 /*
  * Figtree has no Vietnamese, and browsers squash its accents to make up for it.
@@ -30,5 +31,7 @@
   --text: "Vietnamese", "Figtree Variable", system-ui, sans-serif;
   --lettering: "Bowlby One", "Arial Black", system-ui, sans-serif;
   --script: "Yellowtail", cursive;
-  --hand: "Nanum Pen Script", cursive;
+  /* On Postcards. parts/PostcardBack.svelte says which of the two. */
+  --hand: "Nanum Pen Script", "Playpen Sans", cursive;
+  --any-hand: "Playpen Sans", cursive;
 }

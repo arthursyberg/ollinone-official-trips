@@ -197,6 +197,15 @@
     }
   }
 
+  /* On a stamp, around the number of days. */
+  @container (max-aspect-ratio: 1.1) {
+    .sun {
+      cx: 150px;
+      cy: 92px;
+      r: 58px;
+    }
+  }
+
   .ray {
     opacity: 0.33;
   }

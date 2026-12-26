@@ -7,6 +7,7 @@ import Journal from "./Journal.svelte";
 import Keepsake from "./Keepsake.svelte";
 import Map from "./Map.svelte";
 import Plan from "./Plan.svelte";
+import Postcards from "./Postcards.svelte";
 import Today from "./Today.svelte";
 
 /** What every tab gets: the Trip as it is now, and what changes it. */
@@ -38,6 +39,7 @@ export const tabs: Tab[] = [
   { path: "plan", label: "Plan", icon: "plan", Screen: Plan },
   { path: "bookings", label: "Bookings", icon: "ticket", Screen: Bookings },
   { path: "map", label: "Map", icon: "map", Screen: Map },
+  { path: "postcards", label: "Postcards", icon: "postcard", Screen: Postcards },
   { path: "journal", label: "Journal", icon: "pencil", Screen: Journal },
 ];
 

@@ -102,15 +102,15 @@ export class AddingPhotos {
     return [...groups.values()];
   }
 
-  /** Takes files that someone picked, and finds out where they go. */
-  pick(files: Iterable<File>) {
+  /** Takes files that someone picked, and finds out where they go. Once that is done for all, it is over. */
+  pick(files: Iterable<File>): Promise<void> {
     for (const file of files) {
       this.photos.push({
         ...{ id: crypto.randomUUID(), name: file.name, file, state: "waiting", why: "", done: 0 },
         ...{ preview: "", date: null, time: "", where: { day: this.#likely(), stop: null, town: null }, chosen: false },
       });
     }
-    void this.#prepare();
+    return this.#prepare();
   }
 
   leaveOut(photo: NewPhoto) {
