@@ -28,8 +28,8 @@ test("User Deletion erases a User's private and recently deleted Trips with thei
   files,
 }) => {
   const [ana, ben] = [await signIn("ana"), await signIn("ben")];
-  const [secret, once, shared, deleted] = [
-    await fullTrip(ana, "Surprise"),
+  await fullTrip(ana, "Surprise");
+  const [once, shared, deleted] = [
     await fullTrip(ana, "No longer shared"),
     await fullTrip(ana, "Maine"),
     await fullTrip(ana, "Deleted"),

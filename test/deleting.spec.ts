@@ -82,7 +82,8 @@ test("30 days after it was deleted, a Trip and its files are gone for good", asy
   files,
 }) => {
   const [ana, ben] = [await signIn("ana"), await signIn("ben")];
-  const [maine, tokyo] = [await fullTrip(ana), await fullTrip(ana, "Tokyo")];
+  const maine = await fullTrip(ana);
+  await fullTrip(ana, "Tokyo");
   await share(ana, maine, ben, "editor");
   const all = await files.count();
   expect(all).toBeGreaterThan(0);
