@@ -15,7 +15,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::{
-    access::{ToChange, ToSee},
+    access::{Role, ToChange, ToSee},
     app::App,
     error::Error,
     guard::SignedIn,
@@ -42,6 +42,8 @@ struct Trip {
     #[sqlx(flatten)]
     look: Look,
     starts_on: Option<NaiveDate>,
+    /// What the User who asks is to it.
+    role: Role,
 }
 
 #[derive(Serialize, FromRow)]
@@ -56,8 +58,8 @@ struct Listed {
 /// Every Trip this User can see, the last one made first.
 async fn list(State(app): State<Arc<App>>, SignedIn(user): SignedIn) -> Result<Json<Vec<Listed>>, Error> {
     let trips = sqlx::query_as(
-        "SELECT *, (SELECT count(*) FROM days WHERE trip_id = trips.id) AS days
-         FROM trips WHERE owner_id = $1 ORDER BY made DESC",
+        "SELECT trips.*, role, (SELECT count(*) FROM days WHERE trip_id = trips.id) AS days
+         FROM trips JOIN trip_people ON trip_id = trips.id WHERE user_id = $1 ORDER BY made DESC",
     )
     .bind(&user.id)
     .fetch_all(&app.database)
@@ -80,16 +82,23 @@ struct Day {
     date: Option<NaiveDate>,
 }
 
-async fn read(ToSee(trip): ToSee, State(app): State<Arc<App>>) -> Result<Json<Opened>, Error> {
+async fn read(
+    ToSee(trip): ToSee,
+    SignedIn(user): SignedIn,
+    State(app): State<Arc<App>>,
+) -> Result<Json<Opened>, Error> {
     let days: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM days WHERE trip_id = $1 ORDER BY position")
         .bind(trip)
         .fetch_all(&app.database)
         .await?;
-    let trip: Trip = sqlx::query_as("SELECT * FROM trips WHERE id = $1")
-        .bind(trip)
-        .fetch_optional(&app.database)
-        .await?
-        .ok_or(Error::NotFound)?;
+    let trip: Trip = sqlx::query_as(
+        "SELECT trips.*, role FROM trips JOIN trip_people ON trip_id = trips.id WHERE trips.id = $1 AND user_id = $2",
+    )
+    .bind(trip)
+    .bind(&user.id)
+    .fetch_optional(&app.database)
+    .await?
+    .ok_or(Error::NotFound)?;
     let days = days
         .into_iter()
         .enumerate()

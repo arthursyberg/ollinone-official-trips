@@ -8,6 +8,7 @@ pub mod health;
 pub mod me;
 pub mod notices;
 pub mod pages;
+pub mod people;
 #[cfg(feature = "test-clock")]
 pub mod test_clock;
 pub mod trips;

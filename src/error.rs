@@ -11,6 +11,8 @@ use serde_json::json;
 pub enum Error {
     /// It doesn't exist, or this User may not know that it does.
     NotFound,
+    /// This User may see the Trip, but not do this with it.
+    Forbidden,
     /// The request asks for something that can't be, such as a Trip without a name.
     Invalid,
     /// It makes sense, but not as things are now. The code says why.
@@ -29,6 +31,7 @@ impl IntoResponse for Error {
     fn into_response(self) -> Response {
         let (status, code) = match self {
             Self::NotFound => (StatusCode::NOT_FOUND, "not_found"),
+            Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             Self::Invalid => (StatusCode::BAD_REQUEST, "invalid"),
             Self::Conflict(code) => (StatusCode::CONFLICT, code),
             Self::SignedOut => (StatusCode::UNAUTHORIZED, "signed_out"),
